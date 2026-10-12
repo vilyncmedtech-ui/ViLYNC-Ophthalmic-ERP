@@ -30,8 +30,9 @@ data class ProductMasterUiState(
 
     val model: String = "",
 
-    val category: ProductCategory =
-        ProductCategory.IOL,
+    val category: String = "IOL",
+
+    val categories: List<String> = emptyList(),
 
     val unit: ProductUnit =
         ProductUnit.PCS,

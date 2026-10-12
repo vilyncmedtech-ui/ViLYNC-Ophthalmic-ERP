@@ -30,24 +30,34 @@ class AccountRepository(
 
     suspend fun initializeDefaultAccounts() {
         if (!accountDao.accountExistsByName("Main Cash")) {
-            insertAccount(
-                AccountEntity(
-                    name = "Main Cash",
-                    type = "CASH",
-                    initialBalance = 0.0,
-                    isActive = true
-                )
-            )
+            insertAccount(AccountEntity(name = "Main Cash", type = "CASH", initialBalance = 0.0))
         }
         if (!accountDao.accountExistsByName("Main Bank Account")) {
-            insertAccount(
-                AccountEntity(
-                    name = "Main Bank Account",
-                    type = "BANK",
-                    initialBalance = 0.0,
-                    isActive = true
-                )
-            )
+            insertAccount(AccountEntity(name = "Main Bank Account", type = "BANK", initialBalance = 0.0))
+        }
+
+        // Initialize Expense Accounts
+        val expenseHeads = listOf(
+            // EMPLOYEE & STAFF
+            "Salary & Wages", "Staff Incentives", "Staff Welfare",
+            // OFFICE & ADMINISTRATION
+            "Office Rent", "Electricity", "Phone & Internet", "Office Expenses", "Repair & Maintenance",
+            // SALES & MARKETING
+            "Marketing", "Sales Promotion", "Customer/Doctor Meeting", "Exhibition & Conference",
+            // TRAVEL & VEHICLE
+            "Travel & Conveyance", "Fuel & Vehicle", "Parking & Toll",
+            // LOGISTICS & DELIVERY
+            "Courier & Freight", "Packing & Delivery",
+            // PROFESSIONAL & COMPLIANCE
+            "Professional Fees", "Accounting/CA Fees", "Legal Fees", "Taxes & Govt. Fees", "Insurance",
+            // FINANCE & OTHER
+            "Bank Charges", "Interest & Finance", "Miscellaneous"
+        )
+
+        expenseHeads.forEach { name ->
+            if (!accountDao.accountExistsByName(name)) {
+                insertAccount(AccountEntity(name = name, type = "EXPENSE"))
+            }
         }
     }
 }

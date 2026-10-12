@@ -336,6 +336,18 @@ class InventoryRepository(
         return null
     }
 
+    suspend fun getOneUnserializedUnitByInvoice(
+        invoiceNumber: String,
+        productId: Long
+    ): InventoryUnitEntity? {
+        return inventoryDao.getOneUnserializedUnitByInvoice(invoiceNumber, productId)
+    }
+
+    suspend fun getUnitsByInvoice(
+        invoiceNumber: String
+    ): List<InventoryUnitEntity> {
+        return inventoryDao.getUnitsByInvoice(invoiceNumber)
+    }
 
     suspend fun <R> withTransaction(block: suspend () -> R): R {
         return if (database != null) {

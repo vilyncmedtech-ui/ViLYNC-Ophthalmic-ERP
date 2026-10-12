@@ -1,18 +1,32 @@
 package com.vilync.ophthalmicerp.feature.inventory
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vilync.ophthalmicerp.data.repository.InventoryStockRepository
+import com.vilync.ophthalmicerp.data.repository.PurchaseRepository
 import com.vilync.ophthalmicerp.feature.inventory.model.StockRegisterRow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class StockRegisterViewModel(
-    private val repository: InventoryStockRepository
+    private val repository: InventoryStockRepository,
+    private val purchaseRepository: PurchaseRepository? = null
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch {
+            try {
+                purchaseRepository?.cleanupOrphanedPurchaseInventory()
+            } catch (e: Exception) {
+                Log.e("STOCK_REGISTER", "Failed to cleanup orphaned inventory: ${e.message}")
+            }
+        }
+    }
 
     // =========================================================
     // SEARCH

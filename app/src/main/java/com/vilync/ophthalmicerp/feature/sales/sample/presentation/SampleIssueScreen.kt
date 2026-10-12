@@ -278,7 +278,7 @@ fun SampleIssueScreen(
                         Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(4.dp)) {
                             uiState.serialMatches.forEach { match ->
                                 ListItem(
-                                    headlineContent = { Text(match.serialNumber) },
+                                    headlineContent = { Text(match.serialNumber.orEmpty()) },
                                     supportingContent = { Text("Power: ${match.power}") },
                                     modifier = Modifier.clickable { viewModel.addItem(match) }
                                 )
@@ -291,7 +291,7 @@ fun SampleIssueScreen(
                 Text("ISSUED SERIALS", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 uiState.items.forEachIndexed { index, item ->
                     ListItem(
-                        headlineContent = { Text(item.serialNumber) },
+                        headlineContent = { Text(item.serialNumber.orEmpty()) },
                         supportingContent = { Text(item.productName + " • Power: " + item.power) },
                         trailingContent = {
                             if (!uiState.isSaved) {

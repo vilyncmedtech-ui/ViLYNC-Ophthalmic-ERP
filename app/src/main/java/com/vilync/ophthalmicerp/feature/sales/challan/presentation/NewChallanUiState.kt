@@ -2,6 +2,7 @@ package com.vilync.ophthalmicerp.feature.sales.challan.presentation
 
 import com.vilync.ophthalmicerp.data.entity.InventoryUnitEntity
 import com.vilync.ophthalmicerp.feature.master.party.model.PartyMaster
+import com.vilync.ophthalmicerp.feature.master.product.model.ProductMaster
 
 data class NewChallanUiState(
 
@@ -17,6 +18,12 @@ data class NewChallanUiState(
     val serialQuery: String = "",
     val serialMatches: List<InventoryUnitEntity> = emptyList(),
     val isSearchingSerial: Boolean = false,
+
+    val products: List<ProductMaster> = emptyList(),
+    val selectedProduct: ProductMaster? = null,
+    val selectedPower: String = "",
+    val manualQuantity: String = "1",
+    val isSerialApplicable: Boolean = true,
 
     val rate: String = "",
     val gstPercent: String = "",
@@ -35,13 +42,16 @@ data class NewChallanUiState(
 )
 
 data class NewChallanItemUi(
-    val inventoryUnitId: Long,
+    val localId: Long,
+    val inventoryUnitId: Long?,
     val productId: Long,
     val productName: String,
-    val serialNumber: String,
+    val serialNumber: String?,
     val power: String = "",
     val batchNumber: String = "",
     val expiryDate: String = "",
+    val quantity: Int = 1,
     val rate: Double = 0.0,
-    val gstPercent: Double = 0.0
+    val gstPercent: Double = 0.0,
+    val isSerialApplicable: Boolean = true
 )

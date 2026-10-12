@@ -52,7 +52,7 @@ data class SampleIssueItemEntity(
 
     val power: String = "",
 
-    val serialNumber: String,
+    val serialNumber: String?,
 
     val batchNumber: String = "",
 

@@ -135,25 +135,54 @@ class NewCreditNoteViewModel(
                 val items = salesRepository.getSaleItems(sale.id).first()
                 items.flatMap { item ->
                     val lenses = salesRepository.getSaleLenses(item.id).first()
-                    val quantityDivisor = if (item.quantity > 0) item.quantity.toDouble() else 1.0
-                    lenses.map { lens ->
-                        CreditNoteInvoiceLineUi(
-                            saleItemId = item.id,
-                            saleLensId = lens.id,
-                            inventoryUnitId = lens.inventoryUnitId,
-                            productId = item.productId,
-                            productName = item.productName,
-                            serialNumber = lens.serialNumber,
-                            power = lens.power.ifBlank { item.power },
-                            batchNumber = lens.batchNumber.ifBlank { item.batchNumber },
-                            expiryDate = lens.expiryDate,
-                            rate = item.rate,
-                            discountPercent = item.discountPercent,
-                            gstPercent = item.gstPercent,
-                            taxableAmount = money(item.taxableAmount / quantityDivisor),
-                            gstAmount = money(item.gstAmount / quantityDivisor),
-                            totalAmount = money(item.totalAmount / quantityDivisor)
+                    
+                    if (lenses.isEmpty()) {
+                        listOf(
+                            CreditNoteInvoiceLineUi(
+                                saleItemId = item.id,
+                                saleLensId = null,
+                                inventoryUnitId = null,
+                                productId = item.productId,
+                                productName = item.productName,
+                                serialNumber = null,
+                                power = item.power,
+                                batchNumber = item.batchNumber,
+                                expiryDate = "",
+                                rate = item.rate,
+                                discountPercent = item.discountPercent,
+                                gstPercent = item.gstPercent,
+                                taxableAmount = money(item.taxableAmount),
+                                gstAmount = money(item.gstAmount),
+                                totalAmount = money(item.totalAmount),
+                                isSerialApplicable = false,
+                                invoicedQuantity = item.quantity,
+                                returnQuantity = item.quantity
+                            )
                         )
+                    } else {
+                        val quantityDivisor = if (item.quantity > 0) item.quantity.toDouble() else 1.0
+                        lenses.map { lens ->
+                            CreditNoteInvoiceLineUi(
+                                saleItemId = item.id,
+                                saleLensId = lens.id,
+                                inventoryUnitId = lens.inventoryUnitId,
+                                productId = item.productId,
+                                productName = item.productName,
+                                serialNumber = lens.serialNumber,
+                                power = lens.power.ifBlank { item.power },
+                                batchNumber = lens.batchNumber.ifBlank { item.batchNumber },
+                                expiryDate = lens.expiryDate,
+                                rate = item.rate,
+                                discountPercent = item.discountPercent,
+                                gstPercent = item.gstPercent,
+                                taxableAmount = money(item.taxableAmount / quantityDivisor),
+                                gstAmount = money(item.gstAmount / quantityDivisor),
+                                totalAmount = money(item.totalAmount / quantityDivisor),
+                                isSerialApplicable = true,
+                                invoicedQuantity = 1,
+                                returnQuantity = 1
+                            )
+                        }
                     }
                 }
             }.onSuccess { lines ->
@@ -186,10 +215,31 @@ class NewCreditNoteViewModel(
         }
     }
 
-    fun toggleLine(saleLensId: Long) {
+    fun toggleLine(uiId: String) {
         _uiState.value = _uiState.value.copy(
             invoiceLines = _uiState.value.invoiceLines.map {
-                if (it.saleLensId == saleLensId) it.copy(selected = !it.selected) else it
+                if (it.uiId == uiId) it.copy(selected = !it.selected) else it
+            }
+        )
+    }
+
+    fun updateReturnQuantity(uiId: String, qtyText: String) {
+        val qty = qtyText.toIntOrNull() ?: return
+        _uiState.value = _uiState.value.copy(
+            invoiceLines = _uiState.value.invoiceLines.map { line ->
+                if (line.uiId == uiId) {
+                    val validQty = qty.coerceIn(1, line.invoicedQuantity)
+                    val unitRate = line.rate
+                    val tax = unitRate * (line.gstPercent / 100.0)
+                    val total = (unitRate + tax) * validQty
+                    line.copy(
+                        returnQuantity = validQty,
+                        taxableAmount = money(unitRate * validQty),
+                        gstAmount = money(tax * validQty),
+                        totalAmount = money(total),
+                        selected = true // Auto select if editing quantity
+                    )
+                } else line
             }
         )
     }
@@ -237,7 +287,7 @@ class NewCreditNoteViewModel(
         val selected = state.invoiceLines.filter { it.selected }
         val adjustment = state.adjustmentAmount.toDoubleOrNull() ?: 0.0
         if (state.creditNoteType == "SALES_RETURN" && selected.isEmpty()) {
-            _uiState.value = state.copy(errorMessage = "Select at least one sold serial to return.")
+            _uiState.value = state.copy(errorMessage = "Select at least one sold item/serial to return.")
             return
         }
         if (state.creditNoteType == "FINANCIAL_ADJUSTMENT" && adjustment <= 0.0) {
@@ -255,7 +305,9 @@ class NewCreditNoteViewModel(
                         val taxable = money(lines.sumOf { it.taxableAmount })
                         val gst = money(lines.sumOf { it.gstAmount })
                         val total = money(lines.sumOf { it.totalAmount })
-                        val gross = money(first.rate * lines.size)
+                        
+                        val returnQty = lines.sumOf { it.returnQuantity }
+                        val gross = money(first.rate * returnQty)
                         val discount = money((gross - taxable).coerceAtLeast(0.0))
                         SalesCreditNoteItemEntity(
                             creditNoteId = 0L,
@@ -263,7 +315,7 @@ class NewCreditNoteViewModel(
                             productId = first.productId,
                             productName = first.productName,
                             power = first.power,
-                            quantity = lines.size,
+                            quantity = returnQty,
                             rate = first.rate,
                             discountPercent = first.discountPercent,
                             discountAmount = discount,
@@ -272,8 +324,9 @@ class NewCreditNoteViewModel(
                             gstAmount = gst,
                             totalAmount = total,
                             batchNumber = first.batchNumber
-                        ) to lines.map { line ->
-                            SalesCreditNoteLensEntity(
+                        ) to lines.mapNotNull { line ->
+                            if (line.saleLensId == null || line.inventoryUnitId == null) null
+                            else SalesCreditNoteLensEntity(
                                 creditNoteItemId = 0L,
                                 originalSaleLensId = line.saleLensId,
                                 inventoryUnitId = line.inventoryUnitId,

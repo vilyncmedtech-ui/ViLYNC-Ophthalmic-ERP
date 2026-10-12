@@ -218,7 +218,7 @@ fun SalesEntryScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    serialInput = unit.serialNumber
+                                    serialInput = unit.serialNumber?.trim().orEmpty()
                                     viewModel.selectSmartSerialMatch(unit.id)
                                 },
                             shape = RoundedCornerShape(10.dp),
@@ -238,7 +238,7 @@ fun SalesEntryScreen(
                                 )
 
                                 Text(
-                                    text = unit.serialNumber,
+                                    text = unit.serialNumber?.trim().orEmpty(),
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.sp
                                 )
@@ -381,7 +381,10 @@ fun SalesEntryScreen(
             CompactHeader(
                 isEditMode = uiState.isEditMode,
                 onBack = { requestExit(onBack) },
-                onDashboard = { requestExit(onDashboard) }
+                onDashboard = { requestExit(onDashboard) },
+                onPrint = { viewModel.exportPrint(context) },
+                onPdf = { viewModel.exportPdf(context) },
+                onExcel = { viewModel.exportExcel(context) }
             )
         }
 
@@ -406,8 +409,13 @@ fun SalesEntryScreen(
 private fun CompactHeader(
     isEditMode: Boolean,
     onBack: () -> Unit,
-    onDashboard: () -> Unit
+    onDashboard: () -> Unit,
+    onPrint: (() -> Unit)? = null,
+    onPdf: (() -> Unit)? = null,
+    onExcel: (() -> Unit)? = null
 ) {
+    var exportExpanded by remember { mutableStateOf(false) }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -419,9 +427,47 @@ private fun CompactHeader(
             color = VilyncNavy,
             modifier = Modifier.weight(1f)
         )
-        OutlinedButton(onClick = onBack, modifier = Modifier.height(42.dp)) { Text("← Back") }
-        Spacer(Modifier.width(6.dp))
+        if (isEditMode && onPrint != null && onPdf != null && onExcel != null) {
+            Box {
+                OutlinedButton(
+                    onClick = { exportExpanded = true },
+                    modifier = Modifier.height(42.dp)
+                ) {
+                    Text("Export ▼", fontWeight = FontWeight.SemiBold)
+                }
+
+                DropdownMenu(
+                    expanded = exportExpanded,
+                    onDismissRequest = { exportExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Print") },
+                        onClick = {
+                            exportExpanded = false
+                            onPrint()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("PDF") },
+                        onClick = {
+                            exportExpanded = false
+                            onPdf()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Excel") },
+                        onClick = {
+                            exportExpanded = false
+                            onExcel()
+                        }
+                    )
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+        }
         OutlinedButton(onClick = onDashboard, modifier = Modifier.height(42.dp)) { Text("⌂ Dashboard") }
+        Spacer(Modifier.width(6.dp))
+        OutlinedButton(onClick = onBack, modifier = Modifier.height(42.dp)) { Text("← Back") }
     }
 }
 
@@ -1215,8 +1261,21 @@ private fun ProductEntrySection(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ReadOnlyField(product.productName, "Product", Modifier.weight(if (isLandscape) 1.5f else 2f))
                 ReadOnlyField(product.model.ifBlank { "-" }, "Model", Modifier.weight(1.15f))
-                ReadOnlyField(uiState.selectedPower.ifBlank { "-" }, "Power", Modifier.weight(.8f))
-                ReadOnlyField(uiState.currentQuantity.toString(), "Qty", Modifier.weight(.55f))
+                if (product.category.equals("IOL", ignoreCase = true)) {
+                    ReadOnlyField(uiState.selectedPower.ifBlank { "-" }, "Power", Modifier.weight(.8f))
+                }
+                
+                if (uiState.isSerialApplicable) {
+                    ReadOnlyField(uiState.currentQuantity.toString(), "Qty", Modifier.weight(.55f))
+                } else {
+                    CompactField(
+                        value = uiState.manualQuantity,
+                        onValueChange = viewModel::updateManualQuantity,
+                        label = "Qty",
+                        keyboardType = KeyboardType.Number,
+                        modifier = Modifier.weight(.55f)
+                    )
+                }
             }
 
             val unit = uiState.selectedSerialUnits.firstOrNull()
@@ -1273,7 +1332,7 @@ private fun ItemsSection(
         } else {
             ItemsHeader()
             uiState.items.forEach { item ->
-                val serials = item.selectedUnits.joinToString(", ") { it.serialNumber }
+                val serials = item.selectedUnits.joinToString(", ") { it.serialNumber ?: "N/A" }
                 ItemDataRow(
                     productName = item.productName,
                     power = item.power,

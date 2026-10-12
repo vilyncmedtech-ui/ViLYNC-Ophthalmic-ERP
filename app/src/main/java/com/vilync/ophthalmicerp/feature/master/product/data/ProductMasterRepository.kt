@@ -306,7 +306,7 @@ class ProductMasterRepository(
                         cleanModel,
 
                     category =
-                        product.category.name,
+                        product.category,
 
                     unit =
                         product.unit.name,
@@ -474,9 +474,7 @@ class ProductMasterRepository(
                 entity.model,
 
             category =
-                parseCategory(
-                    entity.category
-                ),
+                entity.category,
 
             unit =
                 parseUnit(
@@ -534,26 +532,6 @@ class ProductMasterRepository(
             isActive =
                 entity.isActive
         )
-    }
-
-
-    // =========================================================
-    // PARSE PRODUCT CATEGORY
-    // =========================================================
-
-    private fun parseCategory(
-        value: String
-    ): ProductCategory {
-
-        return ProductCategory.entries
-            .firstOrNull {
-
-                it.name.equals(
-                    value,
-                    ignoreCase = true
-                )
-            }
-            ?: ProductCategory.OTHER
     }
 
 

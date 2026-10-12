@@ -87,8 +87,9 @@ data class PurchaseReturnLensEntity(
 
     /**
      * Serial number snapshot.
+     * Nullable for items where serial is not applicable.
      */
-    val serialNumber: String,
+    val serialNumber: String?,
 
     /**
      * Expiry date snapshot.

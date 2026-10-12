@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.vilync.ophthalmicerp.feature.master.product.model.ProductMaster
 import com.vilync.ophthalmicerp.feature.master.product.model.ProductUnit
 import com.vilync.ophthalmicerp.feature.product.model.ProductCategory
+import com.vilync.ophthalmicerp.ui.components.CategoryDropdown
 
 
 private val ProductNavy = Color(0xFF16365C)
@@ -75,7 +76,6 @@ fun ProductMasterScreen(
     val isSaving by viewModel.isSaving.collectAsState()
     val saveSuccess by viewModel.saveSuccess.collectAsState()
 
-    var categoryExpanded by remember { mutableStateOf(false) }
     var unitExpanded by remember { mutableStateOf(false) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
 
@@ -336,55 +336,14 @@ fun ProductMasterScreen(
                 // CATEGORY
                 // =================================================
 
-                Box(
-                    modifier = Modifier.weight(1f)
-                ) {
-
-                    ProductTextField(
-                        value = uiState.category.name,
-                        onValueChange = {},
-                        label = "Category *",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(
-                                enabled =
-                                    !isSaving &&
-                                            !uiState.isLoadingProduct
-                            ) {
-                                categoryExpanded = true
-                            },
-                        enabled =
-                            !isSaving &&
-                                    !uiState.isLoadingProduct,
-                        readOnly = true
-                    )
-
-
-                    DropdownMenu(
-                        expanded = categoryExpanded,
-                        onDismissRequest = {
-                            categoryExpanded = false
-                        }
-                    ) {
-
-                        ProductCategory.entries.forEach { category ->
-
-                            DropdownMenuItem(
-                                text = {
-                                    Text(category.name)
-                                },
-                                onClick = {
-
-                                    viewModel.updateCategory(
-                                        category
-                                    )
-
-                                    categoryExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
+                CategoryDropdown(
+                    selectedCategory = uiState.category,
+                    categories = uiState.categories,
+                    onCategorySelected = { viewModel.updateCategory(it) },
+                    onAddNewCategory = { viewModel.addNewCategory(it) },
+                    modifier = Modifier.weight(1f),
+                    label = "Category *"
+                )
 
 
                 // =================================================

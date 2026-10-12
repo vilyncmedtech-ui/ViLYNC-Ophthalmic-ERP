@@ -99,7 +99,7 @@ fun PurchaseDetailScreen(
                 val item = detailItem.purchaseItem
                 listOf(
                     detailItem.productName,
-                    detailItem.lenses.joinToString(", ") { it.serialNumber }.ifBlank { "-" },
+                    detailItem.lenses.joinToString(", ") { it.serialNumber ?: "N/A" }.ifBlank { "-" },
                     item.power.ifBlank { "-" },
                     item.quantity.toString(),
                     item.purchaseRate.toString(),
@@ -388,7 +388,7 @@ private fun CompactLens(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                lens.serialNumber.ifBlank { "-" },
+                lens.serialNumber.orEmpty().ifBlank { "-" },
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = NavyText,

@@ -164,8 +164,8 @@ object CreditNoteExportSuite {
         return rows
     }
 
-    private fun formatSerial(sn: String): String {
-        val trimmed = sn.trim()
+    private fun formatSerial(sn: String?): String {
+        val trimmed = sn?.trim().orEmpty()
         return if (trimmed.isEmpty()) "" 
                else if (trimmed.startsWith("LMDE", ignoreCase = true)) trimmed 
                else "LMDE$trimmed"
@@ -434,7 +434,7 @@ object CreditNoteExportSuite {
             fun row(vararg values: String) { w.write("<Row>"); values.forEach { v -> w.write("<Cell><Data ss:Type=\"String\">${xml(v)}</Data></Cell>") }; w.write("</Row>") }
             row("Sales Credit Note", creditNote.creditNoteNumber); row("Date", creditNote.creditNoteDate); row("Customer", creditNote.customerName); row("Original Invoice", creditNote.originalInvoiceNumber); row("Status", creditNote.status)
             row(); row("Product", "Serial", "Power", "Qty", "Rate", "GST %", "Total")
-            items.forEach { item -> val itL = lenses.filter { it.creditNoteItemId == item.id }; row(item.productName, itL.joinToString(", ") { it.serialNumber }, item.power, item.quantity.toString(), "%.2f".format(item.rate), "${item.gstPercent}%", "%.2f".format(item.totalAmount)) }
+            items.forEach { item -> val itL = lenses.filter { it.creditNoteItemId == item.id }; row(item.productName, itL.joinToString(", ") { it.serialNumber ?: "N/A" }, item.power, item.quantity.toString(), "%.2f".format(item.rate), "${item.gstPercent}%", "%.2f".format(item.totalAmount)) }
             row(); row("Taxable Amount", "%.2f".format(creditNote.taxableAmount)); row("GST Amount", "%.2f".format(creditNote.gstAmount)); row("Grand Total", "%.2f".format(creditNote.totalAmount)); row(); row("Remarks", creditNote.remarks)
             w.write("</Table></Worksheet></Workbook>"); w.flush()
         }

@@ -118,6 +118,8 @@ class SalesRegisterViewModel(
             try {
                 if (registerType == SalesRegisterType.INVOICE) {
                     repository.cancelInvoice(rowId, reason)
+                } else if (registerType == SalesRegisterType.CHALLAN) {
+                    repository.cancelChallan(rowId, reason)
                 } else {
                     // TODO: Implement cancellation for other document types
                     throw UnsupportedOperationException("Cancellation for ${registerType.displayName} is not yet implemented.")

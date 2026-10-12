@@ -40,8 +40,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vilync.ophthalmicerp.feature.master.product.model.ProductMaster
 import com.vilync.ophthalmicerp.ui.components.PartySearchField
 import java.util.Calendar
 import java.util.Locale
@@ -288,7 +292,8 @@ fun NewChallanScreen(
                     modifier =
                         Modifier.fillMaxWidth(),
                     horizontalArrangement =
-                        Arrangement.spacedBy(10.dp)
+                        Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
 
                     OutlinedTextField(
@@ -298,13 +303,61 @@ fun NewChallanScreen(
                             viewModel::updateSerialQuery,
                         label = {
                             Text(
-                                "Serial / Unique ID *"
+                                "Serial / Unique ID"
                             )
                         },
                         modifier =
-                            Modifier.weight(1.5f),
-                        singleLine = true
+                            Modifier.weight(1.2f),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { viewModel.searchSerial() })
                     )
+
+                    Button(
+                        onClick =
+                        viewModel::searchSerial,
+                        enabled =
+                        !state.isSearchingSerial,
+                        modifier = Modifier.height(52.dp),
+                        colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor =
+                            ChallanNavy
+                        ),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(if (state.isSearchingSerial) "..." else "FIND", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+
+                    Text("or", fontSize = 11.sp, color = Color.Gray)
+
+                    ChallanProductDropdown(
+                        selected = state.selectedProduct,
+                        products = state.products,
+                        onSelected = { viewModel.selectProduct(it) },
+                        modifier = Modifier.weight(1.5f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val isManual = state.selectedProduct != null && !state.isSerialApplicable
+
+                    if (isManual) {
+                        OutlinedTextField(
+                            value = state.manualQuantity,
+                            onValueChange = viewModel::updateManualQuantity,
+                            label = { Text("Qty") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(0.5f),
+                            singleLine = true
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.weight(0.5f))
+                    }
 
                     OutlinedTextField(
                         value =
@@ -341,27 +394,27 @@ fun NewChallanScreen(
                             Modifier.weight(0.65f),
                         singleLine = true
                     )
+
+                    if (isManual) {
+                        Button(
+                            onClick = viewModel::addCurrentItem,
+                            modifier = Modifier.height(52.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ChallanNavy),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("ADD", fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Box(modifier = Modifier.weight(0.6f)) // Match ADD button area
+                    }
                 }
 
-                Button(
-                    onClick =
-                        viewModel::searchSerial,
-                    enabled =
-                        !state.isSearchingSerial,
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor =
-                                ChallanNavy
-                        ),
-                    modifier =
-                        Modifier.fillMaxWidth()
-                ) {
+                if (state.selectedProduct != null && state.isSerialApplicable) {
                     Text(
-                        if (state.isSearchingSerial) {
-                            "Searching..."
-                        } else {
-                            "ADD SERIAL"
-                        }
+                        "Serialized product selected. Enter serial above to add.",
+                        fontSize = 11.sp,
+                        color = Color.DarkGray,
+                        modifier = Modifier.padding(start = 4.dp)
                     )
                 }
 
@@ -435,12 +488,18 @@ fun NewChallanScreen(
                             color = ChallanNavy
                         )
 
-                        Text(
-                            "Serial: ${item.serialNumber}"
-                        )
+                        if (item.isSerialApplicable) {
+                            Text(
+                                "Serial: ${item.serialNumber}"
+                            )
+                        } else {
+                            Text(
+                                "Quantity: ${item.quantity}"
+                            )
+                        }
 
                         Text(
-                            "Power: ${item.power.ifBlank { "-" }}   •   Batch: ${item.batchNumber.ifBlank { "-" }}"
+                            "Power: ${item.power.ifBlank { "NA" }}   •   Batch: ${item.batchNumber.ifBlank { "-" }}"
                         )
 
                         Text(
@@ -450,7 +509,7 @@ fun NewChallanScreen(
                         OutlinedButton(
                             onClick = {
                                 viewModel.removeItem(
-                                    item.inventoryUnitId
+                                    item.localId
                                 )
                             }
                         ) {
@@ -516,6 +575,37 @@ fun NewChallanScreen(
                 fontWeight =
                     FontWeight.Bold
             )
+        }
+    }
+}
+
+@Composable
+private fun ChallanProductDropdown(
+    selected: ProductMaster?,
+    products: List<ProductMaster>,
+    onSelected: (ProductMaster) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(9.dp)
+        ) {
+            Text(selected?.productName ?: "Select Product", modifier = Modifier.weight(1f), maxLines = 1, fontSize = 12.sp)
+            Text("▼", fontSize = 10.sp)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            products.forEach { product ->
+                DropdownMenuItem(
+                    text = { Text(product.productName) },
+                    onClick = {
+                        onSelected(product)
+                        expanded = false
+                    }
+                )
+            }
         }
     }
 }

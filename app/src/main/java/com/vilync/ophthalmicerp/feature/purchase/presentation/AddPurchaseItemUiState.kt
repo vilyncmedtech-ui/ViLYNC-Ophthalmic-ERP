@@ -14,6 +14,10 @@ data class AddPurchaseItemUiState(
     val discountPercent: String = "0",
     val gstPercent: String = "0",
     val batchNumber: String = "",
+    val batchApplicable: Boolean = true,
+
+    // Dynamic categories
+    val categories: List<String> = emptyList(),
 
     // Every physical IOL keeps its own Serial Number + Expiry.
     val lensDetails: List<IolLensDetail> = listOf(IolLensDetail()),

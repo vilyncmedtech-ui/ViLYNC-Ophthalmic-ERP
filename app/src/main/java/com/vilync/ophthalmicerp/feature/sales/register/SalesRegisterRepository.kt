@@ -1,14 +1,32 @@
 package com.vilync.ophthalmicerp.feature.sales.register
 
 import com.vilync.ophthalmicerp.data.database.AppDatabase
+import com.vilync.ophthalmicerp.data.entity.ChallanItemEntity
+import com.vilync.ophthalmicerp.data.repository.ChallanRepository
 import com.vilync.ophthalmicerp.data.repository.SalesRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class SalesRegisterRepository(
     private val database: AppDatabase,
-    private val salesRepository: SalesRepository? = null
+    private val salesRepository: SalesRepository? = null,
+    private val challanRepository: ChallanRepository? = null
 ) {
+    private fun buildProductSummary(items: List<ChallanItemEntity>): String {
+        if (items.isEmpty()) return ""
+        val grouped = items.groupBy { "${it.productName}|${it.power}" }
+        if (grouped.size == 1) {
+            val first = grouped.values.first().first()
+            val qty = grouped.values.first().sumOf { it.quantity }
+            return "${first.productName} • Qty $qty"
+        }
+        return grouped.map { (_, list) ->
+            val first = list.first()
+            val qty = list.sumOf { it.quantity }
+            "${first.productName} ×$qty"
+        }.joinToString(" • ")
+    }
+
     fun getRegisterRows(type: SalesRegisterType): Flow<List<SalesRegisterRow>> {
         return when (type) {
             SalesRegisterType.INVOICE -> {
@@ -33,6 +51,9 @@ class SalesRegisterRepository(
             SalesRegisterType.CHALLAN -> {
                 database.challanDao().getAllChallans().map { challans ->
                     challans.map { challan ->
+                        val items = database.challanDao().getItemsByChallanId(challan.id)
+                        val grouped = items.groupBy { "${it.productName}|${it.power}" }
+                        val summary = buildProductSummary(items)
                         SalesRegisterRow(
                             id = challan.id,
                             documentNumber = challan.challanNumber,
@@ -42,6 +63,8 @@ class SalesRegisterRepository(
                             status = challan.status,
                             amount = 0.0,
                             secondaryInfo = challan.remarks,
+                            itemCount = grouped.size,
+                            itemSummary = summary,
                             financialYearStart = challan.financialYearStart
                         )
                     }
@@ -109,5 +132,10 @@ class SalesRegisterRepository(
     suspend fun deleteInvoice(saleId: Long) {
         val repo = salesRepository ?: throw IllegalStateException("SalesRepository not provided.")
         repo.softDeleteSale(saleId, "User requested delete from register")
+    }
+
+    suspend fun cancelChallan(challanId: Long, reason: String) {
+        val repo = challanRepository ?: throw IllegalStateException("ChallanRepository not provided.")
+        repo.cancelChallan(challanId, reason)
     }
 }

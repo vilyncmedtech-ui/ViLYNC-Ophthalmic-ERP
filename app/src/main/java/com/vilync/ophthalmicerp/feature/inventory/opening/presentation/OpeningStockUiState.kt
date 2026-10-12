@@ -1,6 +1,7 @@
 package com.vilync.ophthalmicerp.feature.inventory.opening.presentation
 
 import com.vilync.ophthalmicerp.data.entity.OpeningStockEntity
+import com.vilync.ophthalmicerp.feature.inventory.opening.domain.OpeningStockCancellationReviewItem
 
 data class OpeningStockUiState(
     val isRegisterLoading: Boolean = false,
@@ -14,6 +15,7 @@ data class OpeningStockUiState(
     val entryDate: String = "",
     val remarks: String = "",
     val status: String = "DRAFT",
+    val categories: List<String> = emptyList(),
     val items: List<OpeningStockUiItem> = emptyList(),
     
     val isSaving: Boolean = false,
@@ -23,5 +25,7 @@ data class OpeningStockUiState(
     val errorMessage: String? = null,
     
     val isEditMode: Boolean = false,
-    val isDirty: Boolean = false
+    val isDirty: Boolean = false,
+
+    val cancellationReviewItems: List<OpeningStockCancellationReviewItem>? = null
 )

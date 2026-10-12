@@ -144,15 +144,15 @@ fun NewCreditNoteScreen(
         }
 
         if (state.creditNoteType == "SALES_RETURN") {
-            Text("Select physical sold serial(s) to return to stock", fontWeight = FontWeight.Bold, color = Navy)
+            Text("Select items / serial(s) to return to stock", fontWeight = FontWeight.Bold, color = Navy)
             if (state.isLoadingInvoice) {
                 CircularProgressIndicator()
             } else if (state.selectedInvoice != null && state.invoiceLines.isEmpty()) {
-                Text("No serial-tracked items found on this invoice.")
+                Text("No returnable items found on this invoice.")
             } else {
                 state.invoiceLines.forEach { line ->
                     Card(
-                        modifier = Modifier.fillMaxWidth().clickable { viewModel.toggleLine(line.saleLensId) },
+                        modifier = Modifier.fillMaxWidth().clickable { viewModel.toggleLine(line.uiId) },
                         colors = CardDefaults.cardColors(containerColor = Color.White),
                         border = BorderStroke(1.dp, if (line.selected) Gold else Color(0xFFDDE3EC)),
                         shape = RoundedCornerShape(12.dp)
@@ -162,11 +162,24 @@ fun NewCreditNoteScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Checkbox(checked = line.selected, onCheckedChange = { viewModel.toggleLine(line.saleLensId) })
+                            Checkbox(checked = line.selected, onCheckedChange = { viewModel.toggleLine(line.uiId) })
                             Column(Modifier.weight(1f)) {
                                 Text(line.productName, fontWeight = FontWeight.Bold, color = Navy)
-                                Text("Serial: ${line.serialNumber}   Power: ${line.power}")
-                                if (line.batchNumber.isNotBlank()) Text("Batch: ${line.batchNumber}", style = MaterialTheme.typography.bodySmall)
+                                if (line.isSerialApplicable) {
+                                    Text("Serial: ${line.serialNumber}   Power: ${line.power.ifBlank { "NA" }}")
+                                    if (line.batchNumber.isNotBlank()) Text("Batch: ${line.batchNumber}", style = MaterialTheme.typography.bodySmall)
+                                } else {
+                                    Text("Power: ${line.power.ifBlank { "NA" }}   Max Returnable: ${line.invoicedQuantity}")
+                                }
+                            }
+                            if (!line.isSerialApplicable) {
+                                OutlinedTextField(
+                                    value = line.returnQuantity.toString(),
+                                    onValueChange = { viewModel.updateReturnQuantity(line.uiId, it) },
+                                    label = { Text("Ret. Qty") },
+                                    modifier = Modifier.weight(0.5f),
+                                    singleLine = true
+                                )
                             }
                             Text(money.format(line.totalAmount), fontWeight = FontWeight.Bold)
                         }

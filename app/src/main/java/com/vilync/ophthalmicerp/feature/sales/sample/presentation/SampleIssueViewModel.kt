@@ -48,7 +48,7 @@ data class SampleIssueItemUi(
     val productId: Long,
     val productName: String,
     val power: String,
-    val serialNumber: String,
+    val serialNumber: String?,
     val batchNumber: String,
     val expiryDate: String
 )

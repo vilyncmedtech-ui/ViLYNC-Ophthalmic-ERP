@@ -1,5 +1,6 @@
 package com.vilync.ophthalmicerp.feature.sales.presentation
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vilync.ophthalmicerp.data.entity.SaleEntity
@@ -12,9 +13,14 @@ import com.vilync.ophthalmicerp.data.repository.InventoryRepository
 import com.vilync.ophthalmicerp.data.repository.ProductRepository
 import com.vilync.ophthalmicerp.data.repository.SalesRepository
 import com.vilync.ophthalmicerp.data.repository.SampleIssueRepository
+import com.vilync.ophthalmicerp.feature.companyprofile.data.CompanyProfileDao
+import com.vilync.ophthalmicerp.feature.companyprofile.data.CompanyProfileEntity
+import com.vilync.ophthalmicerp.feature.product.data.ProductCategoryRepository
 import com.vilync.ophthalmicerp.feature.master.party.data.PartyRepository
 import com.vilync.ophthalmicerp.feature.master.party.model.PartyType
 import com.vilync.ophthalmicerp.feature.master.party.model.PartyMaster
+import com.vilync.ophthalmicerp.feature.sales.detail.SalesInvoiceDetailExportSuite
+import com.vilync.ophthalmicerp.feature.sales.detail.SalesInvoiceDetailLine
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.round
@@ -41,8 +48,11 @@ class SalesViewModel(
 
     private val sampleIssueRepository: SampleIssueRepository,
 
+    private val categoryRepository: ProductCategoryRepository,
+
     private val numberingRepository: DocumentNumberingRepository,
-    private val editSaleId: Long? = null
+    private val editSaleId: Long? = null,
+    private val companyProfileDao: CompanyProfileDao
 
 ) : ViewModel() {
 
@@ -78,12 +88,22 @@ class SalesViewModel(
 
     init {
         observeMasterAndInventoryData()
+        observeCategories()
         
         // Initial Invoice Number Preview
         if (editSaleId == null) {
             val today = java.util.Calendar.getInstance()
             val fyStart = numberingRepository.getFinancialYearStart(today)
             updateFinancialYearStart(fyStart)
+        }
+    }
+
+
+    private fun observeCategories() {
+        viewModelScope.launch {
+            categoryRepository.getAllActiveCategories().collect { categories ->
+                _uiState.update { it.copy(categories = categories.map { c -> c.name }) }
+            }
         }
     }
 
@@ -317,6 +337,13 @@ class SalesViewModel(
                     null
             )
         stopAndClearChallanState()
+    }
+
+
+    fun addNewCategory(name: String) {
+        viewModelScope.launch {
+            categoryRepository.addCategory(name)
+        }
     }
 
 
@@ -603,23 +630,51 @@ class SalesViewModel(
         val query = state.challanSerialQuery.trim()
         if (query.isBlank()) { showError("Enter Serial / Unique ID to search pending Challans."); return }
         if (state.isChallanSerialSearching) return
-        _uiState.value = state.copy(isChallanSerialSearching = true, challanSerialMatches = emptyList(), showChallanSerialMatchSelection = false, errorMessage = null)
         viewModelScope.launch {
             try {
                 val matches = challanRepository.smartSearchPendingSerialForCustomer(customerId, query)
                 when (matches.size) {
-                    0 -> _uiState.value = _uiState.value.copy(isChallanSerialSearching = false, errorMessage = "No pending Challan lens found for this customer.")
-                    1 -> { selectChallanItemForInvoice(matches.first().id); _uiState.value = _uiState.value.copy(isChallanSerialSearching = false, challanSerialQuery = matches.first().serialNumber, challanSerialMatches = emptyList(), showChallanSerialMatchSelection = false, errorMessage = null) }
-                    else -> _uiState.value = _uiState.value.copy(isChallanSerialSearching = false, challanSerialMatches = matches, showChallanSerialMatchSelection = true, errorMessage = null)
+                    0 -> {
+                        _uiState.value = _uiState.value.copy(
+                            isChallanSerialSearching = false,
+                            errorMessage = "No pending Challan lens found for this customer."
+                        )
+                    }
+                    1 -> {
+                        val match = matches.first()
+                        selectChallanItemForInvoice(match.id)
+                        _uiState.value = _uiState.value.copy(
+                            isChallanSerialSearching = false,
+                            challanSerialQuery = match.serialNumber.orEmpty(),
+                            challanSerialMatches = emptyList(),
+                            showChallanSerialMatchSelection = false,
+                            errorMessage = null
+                        )
+                    }
+                    else -> {
+                        _uiState.value = _uiState.value.copy(
+                            isChallanSerialSearching = false,
+                            challanSerialMatches = matches,
+                            showChallanSerialMatchSelection = true,
+                            errorMessage = null
+                        )
+                    }
                 }
-            } catch (e: Exception) { _uiState.value = _uiState.value.copy(isChallanSerialSearching = false, challanSerialMatches = emptyList(), showChallanSerialMatchSelection = false, errorMessage = e.message?.takeIf { it.isNotBlank() } ?: "Unable to search pending Challan serial.") }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isChallanSerialSearching = false,
+                    challanSerialMatches = emptyList(),
+                    showChallanSerialMatchSelection = false,
+                    errorMessage = e.message?.takeIf { it.isNotBlank() } ?: "Unable to search pending Challan serial."
+                )
+            }
         }
     }
 
     fun chooseChallanSerialMatch(challanItemId: Long) {
         val item = _uiState.value.challanSerialMatches.firstOrNull { it.id == challanItemId } ?: return
         selectChallanItemForInvoice(item.id)
-        _uiState.value = _uiState.value.copy(challanSerialQuery = item.serialNumber, challanSerialMatches = emptyList(), showChallanSerialMatchSelection = false, isChallanSerialSearching = false, errorMessage = null)
+        _uiState.value = _uiState.value.copy(challanSerialQuery = item.serialNumber.orEmpty(), challanSerialMatches = emptyList(), showChallanSerialMatchSelection = false, isChallanSerialSearching = false, errorMessage = null)
     }
 
     fun dismissChallanSerialMatches() { _uiState.value = _uiState.value.copy(challanSerialMatches = emptyList(), showChallanSerialMatchSelection = false, isChallanSerialSearching = false) }
@@ -645,29 +700,34 @@ class SalesViewModel(
         if (selectedItems.isEmpty()) return
 
         val newItems = selectedItems.map { ci ->
+            val inventoryUnitId = ci.inventoryUnitId
+            val isSerial = inventoryUnitId != null && inventoryUnitId > 0
             SalesEntryItem(
                 localId = nextLocalItemId++,
                 productId = ci.productId,
                 productName = ci.productName,
                 power = ci.power,
-                quantity = 1,
+                quantity = ci.quantity,
                 rate = ci.rate,
                 discountPercent = 0.0,
                 discountAmount = 0.0,
-                taxableAmount = ci.rate,
+                taxableAmount = ci.quantity * ci.rate,
                 gstPercent = ci.gstPercent,
-                gstAmount = ci.rate * (ci.gstPercent / 100.0),
-                totalAmount = ci.rate * (1 + ci.gstPercent / 100.0),
-                selectedUnits = listOf(
-                    SalesSelectedInventoryUnit(
-                        inventoryUnitId = ci.inventoryUnitId,
-                        serialNumber = ci.serialNumber,
-                        power = ci.power,
-                        batchNumber = ci.batchNumber,
-                        expiryDate = ci.expiryDate,
-                        sourceChallanItemId = ci.id
+                gstAmount = ci.quantity * ci.rate * (ci.gstPercent / 100.0),
+                totalAmount = ci.quantity * ci.rate * (1 + ci.gstPercent / 100.0),
+                isSerialApplicable = isSerial,
+                selectedUnits = if (isSerial && inventoryUnitId != null) {
+                    listOf(
+                        SalesSelectedInventoryUnit(
+                            inventoryUnitId = inventoryUnitId,
+                            serialNumber = ci.serialNumber?.trim().orEmpty(),
+                            power = ci.power,
+                            batchNumber = ci.batchNumber,
+                            expiryDate = ci.expiryDate,
+                            sourceChallanItemId = ci.id
+                        )
                     )
-                )
+                } else emptyList()
             )
         }
 
@@ -702,6 +762,11 @@ class SalesViewModel(
 
                 selectedInventoryUnitIds =
                     emptySet(),
+
+                isSerialApplicable = product.serialNumberRequired || product.trackingType.equals("SERIAL", ignoreCase = true),
+                isBatchApplicable = product.batchApplicable,
+                isExpiryApplicable = product.expiryApplicable,
+                manualQuantity = "1",
 
                 rate =
                     decimalForInput(
@@ -913,7 +978,7 @@ class SalesViewModel(
         viewModelScope.launch {
             val customerId = _uiState.value.selectedCustomer?.id ?: 0L
             val sampleItems = if (customerId > 0L) {
-                sampleIssueRepository.findEvaluatedSampleItemsForCustomer(customerId, inventoryUnit.serialNumber)
+                sampleIssueRepository.findEvaluatedSampleItemsForCustomer(customerId, inventoryUnit.serialNumber.orEmpty())
             } else emptyList<com.vilync.ophthalmicerp.data.entity.SampleIssueItemEntity>()
             
             val sampleItem = sampleItems.find { it.inventoryUnitId == inventoryUnitId }
@@ -965,13 +1030,16 @@ class SalesViewModel(
         }
 
         _uiState.value = state.copy(
-            smartSerialQuery = inventoryUnit.serialNumber.trim(),
+            smartSerialQuery = inventoryUnit.serialNumber?.trim().orEmpty(),
             smartSerialMatches = emptyList(),
             isSmartSerialSearching = false,
             showSmartSerialMatchSelection = false,
             selectedProduct = product,
             selectedPower = inventoryUnit.power.trim(),
             selectedInventoryUnitIds = setOf(inventoryUnit.id),
+            isSerialApplicable = !inventoryUnit.serialNumber.isNullOrBlank(),
+            isBatchApplicable = inventoryUnit.batchNumber.isNotBlank(),
+            isExpiryApplicable = inventoryUnit.expiryDate.isNotBlank(),
             rate = decimalForInput(product.retailPrice),
             discountPercent = "",
             gstPercent = decimalForInput(product.gstPercent),
@@ -1083,8 +1151,20 @@ class SalesViewModel(
 
 
     // =========================================================
-    // RATE / DISCOUNT / GST
+    // RATE / DISCOUNT / GST / QUANTITY
     // =========================================================
+
+    fun updateManualQuantity(
+        quantity: String
+    ) {
+        if (quantity.isBlank() || quantity.all { it.isDigit() }) {
+            _uiState.value =
+                _uiState.value.copy(
+                    manualQuantity = quantity,
+                    isDirty = true
+                )
+        }
+    }
 
     fun updateRate(
         value: String
@@ -1198,7 +1278,7 @@ class SalesViewModel(
             state.selectedSerialUnits
 
 
-        if (selectedUnits.isEmpty()) {
+        if (state.isSerialApplicable && selectedUnits.isEmpty()) {
 
             showError(
                 "Please select at least one available Serial Number."
@@ -1206,10 +1286,16 @@ class SalesViewModel(
 
             return
         }
+        
+        val quantity = state.currentQuantity
+        if (quantity <= 0) {
+            showError("Please enter a valid quantity.")
+            return
+        }
 
 
         if (
-            product.powerApplicable &&
+            product.category.equals("IOL", ignoreCase = true) &&
             state.selectedPower.isBlank()
         ) {
 
@@ -1221,7 +1307,7 @@ class SalesViewModel(
         }
 
 
-        if (product.powerApplicable) {
+        if (product.category.equals("IOL", ignoreCase = true) && state.isSerialApplicable) {
 
             val invalidPowerExists =
                 selectedUnits.any { unit ->
@@ -1326,15 +1412,11 @@ class SalesViewModel(
         if (duplicateUnit != null) {
 
             showError(
-                "Serial Number ${duplicateUnit.serialNumber} is already added to this Sale."
+                "Serial Number ${duplicateUnit.serialNumber?.trim().orEmpty()} is already added to this Sale."
             )
 
             return
         }
-
-
-        val quantity =
-            selectedUnits.size
 
 
         val grossAmount =
@@ -1382,7 +1464,7 @@ class SalesViewModel(
                         unit.id,
 
                     serialNumber =
-                        unit.serialNumber.trim(),
+                        unit.serialNumber?.trim().orEmpty(),
 
                     power =
                         unit.power.trim(),
@@ -1437,6 +1519,9 @@ class SalesViewModel(
 
                 totalAmount =
                     totalAmount,
+
+                isSerialApplicable =
+                    state.isSerialApplicable,
 
                 selectedUnits =
                     selectedInventorySnapshots
@@ -1717,11 +1802,12 @@ class SalesViewModel(
                             gstPercent = item.gstPercent,
                             gstAmount = item.gstAmount,
                             totalAmount = item.totalAmount,
+                            isSerialApplicable = lenses.isNotEmpty(),
                             selectedUnits =
                                 lenses.map { lens ->
                                     SalesSelectedInventoryUnit(
                                         inventoryUnitId = lens.inventoryUnitId,
-                                        serialNumber = lens.serialNumber,
+                                        serialNumber = lens.serialNumber?.trim().orEmpty(),
                                         power = lens.power,
                                         batchNumber = lens.batchNumber,
                                         expiryDate = lens.expiryDate
@@ -1758,6 +1844,9 @@ class SalesViewModel(
                         selectedProduct = null,
                         selectedPower = "",
                         selectedInventoryUnitIds = emptySet(),
+                        isSerialApplicable = true,
+                        isBatchApplicable = true,
+                        isExpiryApplicable = true,
                         rate = "",
                         discountPercent = "",
                         gstPercent = "",
@@ -1923,12 +2012,9 @@ class SalesViewModel(
         val invalidItem =
             state.items
                 .firstOrNull { item ->
-
                     item.productId <= 0L ||
                             item.quantity <= 0 ||
-                            item.selectedUnits.isEmpty() ||
-                            item.selectedUnits.size !=
-                            item.quantity
+                            (item.isSerialApplicable && (item.selectedUnits.isEmpty() || item.selectedUnits.size != item.quantity))
                 }
 
 
@@ -2266,7 +2352,7 @@ class SalesViewModel(
                                         unit.inventoryUnitId,
 
                                     serialNumber =
-                                        unit.serialNumber.trim(),
+                                        unit.serialNumber?.trim().orEmpty(),
 
                                     power =
                                         unit.power.trim(),
@@ -2991,5 +3077,67 @@ class SalesViewModel(
         val sgstAmount: Double,
         val igstAmount: Double
     )
+
+    // =========================================================
+    // EXPORT METHODS (EDIT SALES INVOICE)
+    // =========================================================
+
+    fun exportPrint(context: Context) {
+        val saleId = uiState.value.editingSaleId ?: return
+        viewModelScope.launch {
+            runCatching {
+                loadExportData(saleId)
+            }.onSuccess { (sale, lines, profile) ->
+                SalesInvoiceDetailExportSuite.print(context, sale, lines, profile)
+            }
+        }
+    }
+
+    fun exportPdf(context: Context) {
+        val saleId = uiState.value.editingSaleId ?: return
+        viewModelScope.launch {
+            runCatching {
+                loadExportData(saleId)
+            }.onSuccess { (sale, lines, profile) ->
+                SalesInvoiceDetailExportSuite.exportPdfAndShare(context, sale, lines, profile)
+            }
+        }
+    }
+
+    fun exportExcel(context: Context) {
+        val saleId = uiState.value.editingSaleId ?: return
+        viewModelScope.launch {
+            runCatching {
+                loadExportData(saleId)
+            }.onSuccess { (sale, lines, profile) ->
+                SalesInvoiceDetailExportSuite.exportExcelAndShare(context, sale, lines)
+            }
+        }
+    }
+
+    private suspend fun loadExportData(
+        saleId: Long
+    ): Triple<SaleEntity, List<SalesInvoiceDetailLine>, CompanyProfileEntity?> {
+        val saleWithCn = requireNotNull(salesRepository.getSaleWithCreditNoteById(saleId)) { "Sales Invoice not found" }
+        val sale = saleWithCn.sale
+        val companyProfile = companyProfileDao.getCompanyProfile()
+        val items = salesRepository.getSaleItems(saleId).first()
+        val lines = items.map { item ->
+            val savedLenses = salesRepository.getSaleLenses(item.id).first()
+            val resolvedLenses = savedLenses.map { lens ->
+                val unit = runCatching { inventoryRepository.getById(lens.inventoryUnitId) }.getOrNull()
+                val serial = unit?.serialNumber?.trim().orEmpty().ifBlank { lens.serialNumber?.trim().orEmpty() }
+                lens.copy(serialNumber = serial)
+            }
+            val product = productRepository.getProductById(item.productId)
+            SalesInvoiceDetailLine(
+                item = item,
+                lenses = resolvedLenses,
+                hsnFromMaster = product?.hsnCode ?: "",
+                productModel = product?.model ?: ""
+            )
+        }
+        return Triple(sale, lines, companyProfile)
+    }
 
 }

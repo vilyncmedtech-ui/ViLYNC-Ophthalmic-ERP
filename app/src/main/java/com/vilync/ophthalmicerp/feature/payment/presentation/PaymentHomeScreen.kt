@@ -20,7 +20,8 @@ fun PaymentHomeScreen(
     onPaymentClick: () -> Unit,
     onReceiptRegisterClick: () -> Unit,
     onPaymentRegisterClick: () -> Unit,
-    onReceivablesEnquiryClick: () -> Unit
+    onReceivablesEnquiryClick: () -> Unit,
+    onVouchersClick: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -45,6 +46,22 @@ fun PaymentHomeScreen(
             )
             Spacer(modifier = Modifier.width(48.dp))
         }
+
+        Text("INTERNAL & ACCOUNTING VOUCHERS", fontWeight = FontWeight.Bold, color = Color(0xFF667085), fontSize = 12.sp)
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PaymentMenuCard(
+                title = "Financial Vouchers",
+                subtitle = "Expense, Capital, Transfer",
+                icon = "⚙",
+                color = Color(0xFFE4EEFF),
+                onClick = onVouchersClick,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.weight(1f))
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         Text("MONEY IN (RECEIPTS)", fontWeight = FontWeight.Bold, color = Color(0xFF667085), fontSize = 12.sp)
         

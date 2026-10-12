@@ -273,7 +273,7 @@ object ChallanExportSuite {
                 var currentLineW = prefixW
 
                 row.items.forEachIndexed { index, item ->
-                    val snStr = item.serialNumber.trim()
+                    val snStr = item.serialNumber?.trim().orEmpty()
                     val expStr = item.expiryDate.trim()
                     val formattedExp = if (expStr.length == 4 && expStr.all { it.isDigit() }) "${expStr.substring(0, 2)}/${expStr.substring(2, 4)}" else expStr
                     val isLast = index == row.items.size - 1
@@ -386,9 +386,9 @@ object ChallanExportSuite {
     )
 
     private fun calculateTotalsFromLines(lines: List<ChallanGroupedRow>): ChallanTotals {
-        val qty = lines.sumOf { it.items.size }.toDouble()
+        val qty = lines.sumOf { it.totalQty }.toDouble()
         val inclusiveSum = lines.sumOf { row ->
-            row.items.sumOf { it.rate * (1 + it.gstPercent / 100.0) }
+            row.items.sumOf { it.quantity * it.rate * (1 + it.gstPercent / 100.0) }
         }
         val rounded = round(inclusiveSum)
         return ChallanTotals(
@@ -418,8 +418,8 @@ object ChallanExportSuite {
                 serialIndex = index++,
                 productName = first.productName,
                 hsn = line.hsn,
-                power = first.power,
-                qty = line.items.size,
+                power = first.power.ifBlank { "NA" },
+                qty = line.totalQty,
                 rate = first.rate,
                 gstPercent = first.gstPercent,
                 items = line.items
@@ -434,7 +434,7 @@ object ChallanExportSuite {
         val prefixW = tp.measureText("SN: ")
         var currentW = prefixW
         items.forEachIndexed { index, item ->
-            val snStr = item.serialNumber.trim()
+            val snStr = item.serialNumber?.trim().orEmpty()
             val expStr = item.expiryDate.trim()
             val formattedExp = if (expStr.length == 4 && expStr.all { it.isDigit() }) "${expStr.substring(0, 2)}/${expStr.substring(2, 4)}" else expStr
             val isLast = index == items.size - 1
@@ -556,9 +556,19 @@ object ChallanExportSuite {
             row("Customer", challan.customerName)
             row("Status", challan.status)
             row()
-            row("Product", "Serial", "Power", "Batch", "Expiry", "Settlement")
+            row("Product", "Power", "Qty", "Rate", "Total", "Serial", "Batch", "Expiry", "Settlement")
             items.forEach { itm ->
-                row(itm.productName, itm.serialNumber, itm.power, itm.batchNumber, itm.expiryDate, itm.settlementStatus)
+                row(
+                    itm.productName,
+                    itm.power.ifBlank { "NA" },
+                    itm.quantity.toString(),
+                    amount(itm.rate),
+                    amount(itm.quantity * itm.rate * (1 + itm.gstPercent / 100.0)),
+                    itm.serialNumber.orEmpty(),
+                    itm.batchNumber,
+                    itm.expiryDate,
+                    itm.settlementStatus
+                )
             }
             row()
             row("Remarks", challan.remarks)

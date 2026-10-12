@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 data class ChallanGroupedRow(
     val item: ChallanItemEntity,
     val items: List<ChallanItemEntity>, // All items in this group
+    val totalQty: Int,
     val hsn: String = ""
 )
 
@@ -71,6 +72,7 @@ class ChallanDetailViewModel(
                     ChallanGroupedRow(
                         item = first, // Snapshot of first item as base
                         items = group,
+                        totalQty = group.sumOf { it.quantity },
                         hsn = product?.hsnCode ?: ""
                     )
                 }

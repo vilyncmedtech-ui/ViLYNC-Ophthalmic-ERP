@@ -21,11 +21,14 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+import com.vilync.ophthalmicerp.feature.product.data.ProductCategoryRepository
+
 class OpeningStockViewModel(
     private val repository: OpeningStockRepository,
     private val useCase: OpeningStockUseCase,
     private val productMasterRepository: ProductMasterRepository,
-    private val numberingRepository: DocumentNumberingRepository
+    private val numberingRepository: DocumentNumberingRepository,
+    private val categoryRepository: ProductCategoryRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(OpeningStockUiState())
@@ -33,6 +36,22 @@ class OpeningStockViewModel(
 
     init {
         loadRegister()
+        observeCategories()
+    }
+
+    private fun observeCategories() {
+        viewModelScope.launch {
+            categoryRepository.getAllActiveCategories().collect { categoryEntities ->
+                val categoryNames = categoryEntities.map { it.name }
+                _uiState.update { it.copy(categories = categoryNames) }
+            }
+        }
+    }
+
+    fun addNewCategory(name: String) {
+        viewModelScope.launch {
+            categoryRepository.addCategory(name)
+        }
     }
 
     fun loadRegister() {
@@ -97,7 +116,7 @@ class OpeningStockViewModel(
                     val isSerial = product?.serialNumberRequired == true
                     
                     var uiSerialNumber = entity.serialNumber
-                    if (isSerial && product != null && product.serialPrefix.isNotBlank()) {
+                    if (isSerial && product != null && product.serialPrefix.isNotBlank() && uiSerialNumber != null) {
                         // Ensure legacy/backfilled numeric serials are formatted for display
                         if (!uiSerialNumber.startsWith(product.serialPrefix, ignoreCase = true)) {
                             val source = if (entity.rawSerial.isNotBlank()) entity.rawSerial else uiSerialNumber
@@ -119,7 +138,10 @@ class OpeningStockViewModel(
                             unitCost = entity.unitCost,
                             gstPercent = entity.gstPercent,
                             totalCost = entity.totalCost,
-                            trackingType = if (isSerial) "SERIAL" else "QUANTITY"
+                            trackingType = if (isSerial) "SERIAL" else "QUANTITY",
+                            serialApplicable = !entity.serialNumber.isNullOrBlank(),
+                            batchApplicable = entity.batchNumber.isNotBlank(),
+                            expiryApplicable = entity.expiryDate.isNotBlank()
                         )
                     )
                 }
@@ -133,7 +155,7 @@ class OpeningStockViewModel(
                         remarks = header.remarks,
                         status = header.status,
                         items = uiItems,
-                        isPosted = header.status == "POSTED",
+                        isPosted = header.status == "POSTED" || header.status == "PARTIALLY_CANCELLED",
                         isCancelled = header.status == "CANCELLED"
                     )
                 }
@@ -236,6 +258,40 @@ class OpeningStockViewModel(
         }
     }
 
+    fun initiateCancellation() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true) }
+            try {
+                val reviewItems = useCase.checkCancellationEligibility(_uiState.value.id)
+                _uiState.update { it.copy(isSaving = false, cancellationReviewItems = reviewItems) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isSaving = false, errorMessage = e.message) }
+            }
+        }
+    }
+
+    fun confirmCancellation(unitsToCancel: List<Long>, reason: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true) }
+            try {
+                useCase.cancelOpeningStock(_uiState.value.id, reason, unitsToCancel)
+                loadEntry(_uiState.value.id)
+                _uiState.update { 
+                    it.copy(
+                        isSaving = false, 
+                        cancellationReviewItems = null
+                    ) 
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isSaving = false, errorMessage = e.message) }
+            }
+        }
+    }
+
+    fun dismissCancellationReview() {
+        _uiState.update { it.copy(cancellationReviewItems = null) }
+    }
+
     private fun validate(): Boolean {
         val state = _uiState.value
         if (state.entryNumber.isBlank() && !state.isEntryLoading) {
@@ -248,7 +304,7 @@ class OpeningStockViewModel(
         }
         
         // Serial uniqueness in document
-        val serials = state.items.filter { it.trackingType == "SERIAL" }.map { it.serialNumber.uppercase() }
+        val serials = state.items.filter { it.trackingType == "SERIAL" && !it.serialNumber.isNullOrBlank() }.map { it.serialNumber?.uppercase().orEmpty() }
         if (serials.size != serials.distinct().size) {
             _uiState.update { it.copy(errorMessage = "Duplicate Serial Numbers found in document") }
             return false
@@ -272,11 +328,11 @@ class OpeningStockViewModel(
         productId = uiItem.productId,
         productName = uiItem.productName,
         model = uiItem.model,
-        power = uiItem.power,
-        batchNumber = uiItem.batchNumber,
-        serialNumber = uiItem.serialNumber,
-        rawSerial = uiItem.rawSerial,
-        expiryDate = uiItem.expiryDate,
+        power = if (uiItem.power.isNotBlank()) uiItem.power else "",
+        batchNumber = if (uiItem.batchApplicable) uiItem.batchNumber else "",
+        serialNumber = if (uiItem.serialApplicable && !uiItem.serialNumber.isNullOrBlank()) uiItem.serialNumber else null,
+        rawSerial = if (uiItem.serialApplicable) uiItem.rawSerial else "",
+        expiryDate = if (uiItem.expiryApplicable) uiItem.expiryDate else "",
         quantity = uiItem.quantity,
         unitCost = uiItem.unitCost,
         gstPercent = uiItem.gstPercent,

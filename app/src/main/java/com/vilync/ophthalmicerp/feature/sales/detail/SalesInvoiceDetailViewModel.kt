@@ -115,7 +115,8 @@ class SalesInvoiceDetailViewModel(
                                 val savedSerial =
                                     lens
                                         .serialNumber
-                                        .trim()
+                                        ?.trim()
+                                        .orEmpty()
 
                                 val baseSerial =
                                     inventorySerial.ifBlank {

@@ -3,6 +3,7 @@ package com.vilync.ophthalmicerp.feature.purchase.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vilync.ophthalmicerp.data.repository.PurchaseRepository
+import com.vilync.ophthalmicerp.feature.product.data.ProductCategoryRepository
 import com.vilync.ophthalmicerp.feature.master.product.data.ProductMasterRepository
 import com.vilync.ophthalmicerp.feature.master.product.model.ProductMaster
 import com.vilync.ophthalmicerp.feature.purchase.model.IolLensDetail
@@ -15,7 +16,8 @@ import kotlinx.coroutines.launch
 
 class AddPurchaseItemViewModel(
     private val productRepository: ProductMasterRepository,
-    private val purchaseRepository: PurchaseRepository
+    private val purchaseRepository: PurchaseRepository,
+    private val categoryRepository: ProductCategoryRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -39,6 +41,20 @@ class AddPurchaseItemViewModel(
 
     private val serialCheckJobs =
         mutableMapOf<Int, Job>()
+
+    init {
+        observeCategories()
+    }
+
+    private fun observeCategories() {
+        viewModelScope.launch {
+            categoryRepository.getAllActiveCategories().collect { categories ->
+                _uiState.value = _uiState.value.copy(
+                    categories = categories.map { it.name }
+                )
+            }
+        }
+    }
 
 
     // =========================================================
@@ -120,7 +136,7 @@ class AddPurchaseItemViewModel(
                 productId = product.id,
                 productName = product.productName,
                 model = product.model,
-                category = product.category.name,
+                category = product.category,
                 hsnCode = product.hsnCode,
                 gstPercent = formatNumber(product.gstPercent),
                 purchaseRate = formatNumber(product.purchasePrice),
@@ -164,10 +180,27 @@ class AddPurchaseItemViewModel(
 
     fun updateCategory(value: String) {
 
+        val isIol = value.equals("IOL", ignoreCase = true)
+
         _uiState.value = _uiState.value.copy(
             category = value,
+            power = if (isIol) _uiState.value.power else "",
             errorMessage = null
         )
+    }
+
+
+    fun addNewCategory(name: String) {
+        viewModelScope.launch {
+            val result = categoryRepository.addCategory(name)
+            if (result > 0) {
+                updateCategory(name.trim().uppercase())
+            } else if (result == -2L) {
+                setError("Category '$name' already exists.")
+            } else {
+                setError("Invalid category name.")
+            }
+        }
     }
 
 
@@ -506,7 +539,7 @@ class AddPurchaseItemViewModel(
         val grouped =
             lensDetails
                 .mapIndexedNotNull { index, lens ->
-                    val serial = lens.serialNumber.trim().uppercase()
+                    val serial = lens.serialNumber?.trim().orEmpty().uppercase()
                     if (serial.isBlank()) null else index to serial
                 }
                 .groupBy { it.second }
@@ -646,6 +679,44 @@ class AddPurchaseItemViewModel(
                 batchNumber = value,
                 errorMessage = null
             )
+    }
+
+    fun updateBatchApplicable(value: Boolean) {
+        _uiState.value = _uiState.value.copy(
+            batchApplicable = value,
+            batchNumber = if (value) _uiState.value.batchNumber else "",
+            errorMessage = null
+        )
+    }
+
+    fun updateLensSerialApplicable(index: Int, value: Boolean) {
+        val currentLensDetails = _uiState.value.lensDetails.toMutableList()
+        if (index !in currentLensDetails.indices) return
+
+        currentLensDetails[index] = currentLensDetails[index].copy(
+            serialApplicable = value,
+            serialNumber = if (value) currentLensDetails[index].serialNumber else ""
+        )
+
+        _uiState.value = _uiState.value.copy(
+            lensDetails = currentLensDetails,
+            errorMessage = null
+        )
+    }
+
+    fun updateLensExpiryApplicable(index: Int, value: Boolean) {
+        val currentLensDetails = _uiState.value.lensDetails.toMutableList()
+        if (index !in currentLensDetails.indices) return
+
+        currentLensDetails[index] = currentLensDetails[index].copy(
+            expiryApplicable = value,
+            expiryDate = if (value) currentLensDetails[index].expiryDate else ""
+        )
+
+        _uiState.value = _uiState.value.copy(
+            lensDetails = currentLensDetails,
+            errorMessage = null
+        )
     }
 
 
@@ -813,17 +884,15 @@ class AddPurchaseItemViewModel(
 
             val cleanedSerialNumbers =
                 state.lensDetails.map {
-                    it.serialNumber.trim()
+                    it.serialNumber?.trim().orEmpty()
                 }
 
             if (
-                cleanedSerialNumbers.any {
-                    it.isBlank()
-                }
+                state.lensDetails.any { it.serialApplicable && it.serialNumber.isNullOrBlank() }
             ) {
 
                 setError(
-                    "Every IOL must have a Serial Number."
+                    "Every IOL must have a Serial Number (if applicable)."
                 )
 
                 return false
@@ -835,9 +904,9 @@ class AddPurchaseItemViewModel(
             // -------------------------------------------------
 
             val normalizedSerialNumbers =
-                cleanedSerialNumbers.map {
-                    it.uppercase()
-                }
+                cleanedSerialNumbers
+                    .filter { it.isNotBlank() }
+                    .map { it.uppercase() }
 
             if (
                 normalizedSerialNumbers
@@ -859,13 +928,11 @@ class AddPurchaseItemViewModel(
             // -------------------------------------------------
 
             if (
-                state.lensDetails.any {
-                    it.expiryDate.isBlank()
-                }
+                state.lensDetails.any { it.expiryApplicable && it.expiryDate.isBlank() }
             ) {
 
                 setError(
-                    "Every IOL must have an Expiry."
+                    "Every IOL must have an Expiry (if applicable)."
                 )
 
                 return false
@@ -880,38 +947,40 @@ class AddPurchaseItemViewModel(
                     index,
                     lensDetail ->
 
-                val expiry =
-                    lensDetail.expiryDate.trim()
+                if (lensDetail.expiryApplicable) {
+                    val expiry =
+                        lensDetail.expiryDate.trim()
 
-                if (
-                    expiry.length != 4 ||
-                    !expiry.all {
-                        it.isDigit()
+                    if (
+                        expiry.length != 4 ||
+                        !expiry.all {
+                            it.isDigit()
+                        }
+                    ) {
+
+                        setError(
+                            "Lens ${index + 1}: Expiry must be in MMYY format."
+                        )
+
+                        return false
                     }
-                ) {
 
-                    setError(
-                        "Lens ${index + 1}: Expiry must be in MMYY format."
-                    )
+                    val month =
+                        expiry
+                            .take(2)
+                            .toIntOrNull()
 
-                    return false
-                }
+                    if (
+                        month == null ||
+                        month !in 1..12
+                    ) {
 
-                val month =
-                    expiry
-                        .take(2)
-                        .toIntOrNull()
+                        setError(
+                            "Lens ${index + 1}: Expiry month must be between 01 and 12."
+                        )
 
-                if (
-                    month == null ||
-                    month !in 1..12
-                ) {
-
-                    setError(
-                        "Lens ${index + 1}: Expiry month must be between 01 and 12."
-                    )
-
-                    return false
+                        return false
+                    }
                 }
             }
 
@@ -1083,7 +1152,7 @@ class AddPurchaseItemViewModel(
                 batchNumber = item.batchNumber,
                 lensDetails = item.lensDetails.map { lensDetail ->
                     lensDetail.copy(
-                        serialNumber = lensDetail.serialNumber.trim(),
+                        serialNumber = lensDetail.serialNumber?.trim().orEmpty(),
                         expiryDate = lensDetail.expiryDate.trim()
                     )
                 },

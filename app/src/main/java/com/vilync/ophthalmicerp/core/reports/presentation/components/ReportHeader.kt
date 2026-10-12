@@ -104,7 +104,7 @@ fun ReportHeader(
                             text = { Text("Print", fontSize = 14.sp) },
                             onClick = {
                                 showExportMenu = false
-                                UniversalExportSuite.print(context, schema, uiState.filteredRows, uiState.visibleColumnIds)
+                                UniversalExportSuite.print(context, schema, uiState.filteredRows, uiState.visibleColumnIds, uiState.summaries, uiState.filters)
                             }
                         )
                         DropdownMenuItem(
@@ -112,7 +112,7 @@ fun ReportHeader(
                             text = { Text("PDF", fontSize = 14.sp) },
                             onClick = {
                                 showExportMenu = false
-                                UniversalExportSuite.exportPdfAndShare(context, schema, uiState.filteredRows, uiState.visibleColumnIds)
+                                UniversalExportSuite.exportPdfAndShare(context, schema, uiState.filteredRows, uiState.visibleColumnIds, uiState.summaries, uiState.filters)
                             }
                         )
                         DropdownMenuItem(
@@ -120,7 +120,7 @@ fun ReportHeader(
                             text = { Text("Excel", fontSize = 14.sp) },
                             onClick = {
                                 showExportMenu = false
-                                UniversalExportSuite.exportExcelAndShare(context, schema, uiState.filteredRows, uiState.visibleColumnIds)
+                                UniversalExportSuite.exportExcelAndShare(context, schema, uiState.filteredRows, uiState.visibleColumnIds, uiState.summaries, uiState.filters)
                             }
                         )
                     }

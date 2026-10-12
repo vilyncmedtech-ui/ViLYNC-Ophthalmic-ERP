@@ -151,14 +151,14 @@ object SalesInvoiceDetailExportSuite {
             openSheet("Items")
             row("Product", "HSN", "Power", "Qty", "Rate", "Discount %", "Discount Amount", "Taxable", "GST %", "GST Amount", "Total", "Batch", "Lot", "Serial Numbers")
             lines.forEach { line ->
-                row(line.item.productName, line.hsnFromMaster.ifBlank { line.item.hsnCode }, line.item.power, line.item.quantity.toString(), amount(line.item.rate), amount(line.item.discountPercent), amount(line.item.discountAmount), amount(line.item.taxableAmount), amount(line.item.gstPercent), amount(line.item.gstAmount), amount(line.item.totalAmount), line.item.batchNumber, line.item.lotNumber, line.lenses.joinToString(", ") { it.serialNumber })
+                row(line.item.productName, line.hsnFromMaster.ifBlank { line.item.hsnCode }, line.item.power.ifBlank { "NA" }, line.item.quantity.toString(), amount(line.item.rate), amount(line.item.discountPercent), amount(line.item.discountAmount), amount(line.item.taxableAmount), amount(line.item.gstPercent), amount(line.item.gstAmount), amount(line.item.totalAmount), line.item.batchNumber, line.item.lotNumber, line.lenses.joinToString(", ") { it.serialNumber ?: "N/A" })
             }
             closeSheet()
             openSheet("Serials")
             row("Product", "Serial Number", "Power", "Batch", "Expiry Date", "Inventory Unit ID")
             lines.forEach { line ->
                 line.lenses.forEach { lens ->
-                    row(line.item.productName, lens.serialNumber, lens.power, lens.batchNumber, lens.expiryDate, lens.inventoryUnitId.toString())
+                    row(line.item.productName, lens.serialNumber ?: "N/A", lens.power.ifBlank { "NA" }, lens.batchNumber, lens.expiryDate, lens.inventoryUnitId.toString())
                 }
             }
             closeSheet()
@@ -212,7 +212,7 @@ object SalesInvoiceDetailExportSuite {
                 product = first.item.productName,
                 model = first.productModel,
                 hsn = first.hsnFromMaster.ifBlank { first.item.hsnCode },
-                power = first.item.power,
+                power = first.item.power.ifBlank { "NA" },
                 lenses = allLenses,
                 qty = totalQty.toString(),
                 rate = first.item.rate,
@@ -231,7 +231,7 @@ object SalesInvoiceDetailExportSuite {
         val prefixW = tp.measureText("SN: ")
         var currentLineW = prefixW
         lenses.forEachIndexed { index, lens ->
-            val snStr = lens.serialNumber.trim()
+            val snStr = lens.serialNumber?.trim().orEmpty()
             val expStr = lens.expiryDate.trim()
             val formattedExp = if (expStr.length == 4 && expStr.all { it.isDigit() }) "${expStr.substring(0, 2)}/${expStr.substring(2, 4)}" else expStr
             val isLastLens = index == lenses.size - 1
@@ -421,7 +421,7 @@ object SalesInvoiceDetailExportSuite {
                 var currentLineW = prefixW
 
                 row.lenses.forEachIndexed { index, lens ->
-                    val snStr = lens.serialNumber.trim()
+                    val snStr = lens.serialNumber?.trim().orEmpty()
                     val expStr = lens.expiryDate.trim()
                     val formattedExp = if (expStr.length == 4 && expStr.all { it.isDigit() }) "${expStr.substring(0, 2)}/${expStr.substring(2, 4)}" else expStr
                     val isLastLens = index == row.lenses.size - 1

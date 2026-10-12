@@ -26,7 +26,8 @@ fun PurchaseHomeScreen(
     onPurchaseRegister: () -> Unit,
     onPurchaseReturn: () -> Unit,
     onPurchaseReturnRegister: () -> Unit,
-    onPurchaseOrderRegister: () -> Unit
+    onPurchaseOrderRegister: () -> Unit,
+    onPurchaseUploads: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -113,6 +114,20 @@ fun PurchaseHomeScreen(
                 onClick = onPurchaseReturnRegister,
                 modifier = Modifier.weight(1f)
             )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            PurchaseActionCard(
+                title = "Purchase Uploads",
+                subtitle = "Bulk import from CSV",
+                symbol = "⇪",
+                backgroundColor = Color(0xFFE4EEFF),
+                onClick = onPurchaseUploads,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.weight(1f))
         }
     }
 }

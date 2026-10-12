@@ -276,13 +276,14 @@ interface InventoryDao {
         SELECT EXISTS(
             SELECT 1
             FROM inventory_units
-            WHERE UPPER(TRIM(serialNumber)) =
-                  UPPER(TRIM(:serialNumber))
+            WHERE serialNumber IS NOT NULL 
+              AND serialNumber != ''
+              AND UPPER(TRIM(serialNumber)) = UPPER(TRIM(:serialNumber))
         )
         """
     )
     suspend fun serialNumberExists(
-        serialNumber: String
+        serialNumber: String?
     ): Boolean
 
 
@@ -308,4 +309,49 @@ interface InventoryDao {
     suspend fun deleteInventoryUnit(
         unitId: Long
     )
+    @Query(
+        """
+        SELECT * FROM inventory_units
+        WHERE purchaseInvoiceNumber = :invoiceNumber
+          AND productId = :productId
+          AND (serialNumber IS NULL OR serialNumber = '')
+          AND status = 'IN_STOCK'
+        LIMIT 1
+        """
+    )
+    suspend fun getOneUnserializedUnitByInvoice(
+        invoiceNumber: String,
+        productId: Long
+    ): InventoryUnitEntity?
+
+    @Query(
+        """
+        SELECT * FROM inventory_units
+        WHERE purchaseInvoiceNumber = :invoiceNumber
+        """
+    )
+    suspend fun getUnitsByInvoice(
+        invoiceNumber: String
+    ): List<InventoryUnitEntity>
+
+    @Query(
+        """
+        SELECT * FROM inventory_units
+        WHERE status = 'IN_STOCK' 
+          AND purchaseInvoiceNumber IS NOT NULL
+          AND purchaseInvoiceNumber != ''
+          AND purchaseInvoiceNumber NOT IN (SELECT invoiceNumber FROM purchases WHERE invoiceNumber IS NOT NULL AND invoiceNumber != '')
+        """
+    )
+    suspend fun getOrphanedPurchaseUnits(): List<InventoryUnitEntity>
+
+    @Query(
+        """
+        SELECT * FROM inventory_units
+        WHERE purchaseId = :purchaseId
+        """
+    )
+    suspend fun getUnitsByPurchaseId(
+        purchaseId: Long
+    ): List<InventoryUnitEntity>
 }

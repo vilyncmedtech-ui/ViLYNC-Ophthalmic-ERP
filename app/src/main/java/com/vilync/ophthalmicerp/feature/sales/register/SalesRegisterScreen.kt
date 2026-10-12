@@ -1,6 +1,7 @@
 package com.vilync.ophthalmicerp.feature.sales.register
 
 import android.content.Context
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -151,7 +152,7 @@ fun SalesRegisterScreen(
                         }
                     }
                 }
-            } else if (uiState.rows.isEmpty()) {
+            } else if (uiState.filteredRows.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -176,10 +177,10 @@ fun SalesRegisterScreen(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    items(uiState.rows) { row ->
+                    items(uiState.filteredRows) { row ->
                         SalesRegisterRowItem(
                             row = row,
-                            onClick = { onViewDetail(row.id) },
+                            onClick = { onEditInvoice?.invoke(row.id) ?: onViewDetail(row.id) },
                             onCancelClick = {
                                 viewModel.setCancelDialog(row)
                             },
@@ -372,161 +373,150 @@ fun SalesRegisterRowItem(
     onSelectionToggle: () -> Unit,
     isSelected: Boolean
 ) {
-    val statusColor = when (row.status.uppercase()) {
-        "POSTED" -> Color(0xFF4CAF50)
-        "CANCELLED" -> Color(0xFFF44336)
-        "DRAFT" -> Color(0xFFFF9800)
-        "CONVERTED" -> Color(0xFF2196F3)
-        else -> Color.Gray
+    val statusBgColor = when (row.status.uppercase()) {
+        "OPEN" -> Color(0xFFE8F5E9)
+        "SETTLED" -> Color(0xFFE3F2FD)
+        "POSTED" -> Color(0xFFE8F5E9)
+        "CANCELLED" -> Color(0xFFFEEBEE)
+        "DRAFT" -> Color(0xFFFFF3E0)
+        "CONVERTED" -> Color(0xFFE3F2FD)
+        else -> Color(0xFFF5F5F5)
+    }
+    val statusTextColor = when (row.status.uppercase()) {
+        "OPEN" -> Color(0xFF2E7D32)
+        "SETTLED" -> Color(0xFF1565C0)
+        "POSTED" -> Color(0xFF2E7D32)
+        "CANCELLED" -> Color(0xFFC62828)
+        "DRAFT" -> Color(0xFFEF6C00)
+        "CONVERTED" -> Color(0xFF1565C0)
+        else -> Color(0xFF616161)
     }
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() },
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
+            containerColor = if (isSelected) Color(0xFFEDF2FE) else Color.White
         ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 1.dp
-        )
+        border = BorderStroke(1.dp, if (isSelected) Color(0xFF3F51B5) else Color(0xFFE5E9F2)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Selection Checkbox
-            if (row.isCancellable) {
+            // Selection Checkbox (If enabled/visible)
+            if (row.isCancellable && isSelected) {
                 Checkbox(
                     checked = isSelected,
-                    onCheckedChange = { onSelectionToggle() }
+                    onCheckedChange = { onSelectionToggle() },
+                    modifier = Modifier.padding(end = 8.dp)
                 )
             }
 
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
+            Column(modifier = Modifier.weight(1f)) {
+                // Line 1: No., Date, Status
                 Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = row.documentNumber,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = row.documentDate,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = row.documentNumber,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF14233C)
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Text(
+                            text = row.documentDate,
+                            fontSize = 12.sp,
+                            color = Color(0xFF667085)
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = statusBgColor
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .background(statusTextColor, RoundedCornerShape(50))
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = row.status,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = statusTextColor
+                            )
+                        }
+                    }
                 }
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                // Line 2: Customer Name • Summary
+                val summaryText = buildString {
+                    append(row.customerName)
+                    if (row.itemCount > 0) {
+                        append("  •  ")
+                        append("${row.itemCount} Item${if (row.itemCount > 1) "s" else ""}")
+                    }
+                    if (row.itemSummary.isNotBlank()) {
+                        append("  •  ")
+                        append(row.itemSummary)
+                    } else if (row.secondaryInfo.isNotBlank()) {
+                        append("  •  ")
+                        append(row.secondaryInfo)
+                    }
+                }
+
                 Text(
-                    text = row.customerName,
-                    fontSize = 13.sp,
+                    text = summaryText,
+                    fontSize = 12.sp,
+                    color = Color(0xFF475467),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (row.secondaryInfo.isNotEmpty()) {
-                    Text(
-                        text = row.secondaryInfo,
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (!row.creditNoteNumber.isNullOrBlank()) {
-                    Text(
-                        text = "Credit Note: ${row.creditNoteNumber}",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFB42318),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
 
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                // Amount
-                row.amount?.let { amount ->
-                    Text(
-                        text = "₹${String.format("%.2f", amount)}",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+            // Optional: Show amount if present (for Invoices)
+            if (row.amount != null && row.amount!! > 0) {
+                Text(
+                    text = "₹${String.format("%.2f", row.amount)}",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF14233C),
+                    modifier = Modifier.padding(start = 12.dp)
+                )
+            }
+            
+            // Actions (Edit/Cancel/Delete) - kept small on the right
+            Row(modifier = Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (row.isEditable && row.status.uppercase() != "CANCELLED") {
+                    IconButton(onClick = onEditClick, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Edit, contentDescription = "Edit", modifier = Modifier.size(16.dp), tint = Color(0xFF3F51B5))
+                    }
                 }
-                // Status Chip with Actions
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    // Edit Button
-                    if (row.isEditable && row.status.uppercase() != "CANCELLED") {
-                        IconButton(
-                            onClick = onEditClick,
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Edit,
-                                contentDescription = "Edit",
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                if (row.isCancellable && row.status.uppercase() != "CANCELLED") {
+                    IconButton(onClick = onCancelClick, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Cancel, contentDescription = "Cancel", modifier = Modifier.size(16.dp), tint = Color(0xFFC62828))
                     }
-                    // Cancel Button
-                    if (row.isCancellable && row.status.uppercase() != "CANCELLED") {
-                        IconButton(
-                            onClick = onCancelClick,
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Cancel,
-                                contentDescription = "Cancel",
-                                modifier = Modifier.size(16.dp),
-                                tint = Color(0xFFF44336)
-                            )
-                        }
-                    }
-                    // Delete Button (Soft Delete Draft Only)
-                    if (row.status.uppercase() == "DRAFT") {
-                        IconButton(
-                            onClick = onDeleteClick,
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = "Delete",
-                                modifier = Modifier.size(16.dp),
-                                tint = Color(0xFFB42318)
-                            )
-                        }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = statusColor.copy(alpha = 0.2f)
-                    ) {
-                        Text(
-                            text = row.status,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = statusColor,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
+                }
+                if (row.status.uppercase() == "DRAFT") {
+                    IconButton(onClick = onDeleteClick, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Delete, contentDescription = "Delete", modifier = Modifier.size(16.dp), tint = Color(0xFFB42318))
                     }
                 }
             }

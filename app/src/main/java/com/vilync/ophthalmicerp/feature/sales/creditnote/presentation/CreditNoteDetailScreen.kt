@@ -112,7 +112,7 @@ fun CreditNoteDetailScreen(
                                             onClick = { },
                                             label = { 
                                                 Text(
-                                                    "${formatSerial(lens.serialNumber)} ${formatExp(lens.expiryDate)}",
+                                                    "${formatSerial(lens.serialNumber.orEmpty())} ${formatExp(lens.expiryDate)}",
                                                     fontSize = 11.sp
                                                 ) 
                                             },
@@ -150,8 +150,8 @@ fun CreditNoteDetailScreen(
     }
 }
 
-private fun formatSerial(sn: String): String {
-    val t = sn.trim()
+private fun formatSerial(sn: String?): String {
+    val t = sn?.trim().orEmpty()
     return if (t.isEmpty() || t.startsWith("LMDE", ignoreCase = true)) t else "LMDE$t"
 }
 

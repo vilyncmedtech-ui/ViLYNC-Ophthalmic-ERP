@@ -12,6 +12,8 @@ package com.vilync.ophthalmicerp.feature.purchase.model
  * SN001 | 1229
  */
 data class IolLensDetail(
-    val serialNumber: String = "",
-    val expiryDate: String = ""
+    val serialNumber: String? = "",
+    val expiryDate: String = "",
+    val serialApplicable: Boolean = true,
+    val expiryApplicable: Boolean = true
 )

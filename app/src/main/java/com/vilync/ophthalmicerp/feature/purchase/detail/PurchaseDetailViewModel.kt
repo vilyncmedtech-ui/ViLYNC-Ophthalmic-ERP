@@ -268,7 +268,6 @@ class PurchaseDetailViewModel(
 
                             category =
                                 product?.category
-                                    ?.name
                                     ?: "",
 
                             hsnCode =

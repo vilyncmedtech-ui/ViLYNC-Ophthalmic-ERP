@@ -334,7 +334,7 @@ class SalesRepository(
                         inventoryUnit.productId ==
                                 saleItem.productId
                     ) {
-                        "Serial Number ${inventoryUnit.serialNumber} does not belong to Product ${saleItem.productName.trim()}."
+                        "Serial Number ${inventoryUnit.serialNumber?.trim().orEmpty()} does not belong to Product ${saleItem.productName.trim()}."
                     }
 
 
@@ -349,7 +349,8 @@ class SalesRepository(
                     val requestedSerial =
                         saleLens
                             .serialNumber
-                            .trim()
+                            ?.trim()
+                            .orEmpty()
 
 
                     if (requestedSerial.isNotBlank()) {
@@ -357,7 +358,7 @@ class SalesRepository(
                         require(
                             inventoryUnit
                                 .serialNumber
-                                .trim()
+                                ?.trim()
                                 .equals(
                                     other =
                                         requestedSerial,
@@ -520,7 +521,7 @@ class SalesRepository(
                                             id = 0L,
                                             saleItemId = 0L,
                                             serialNumber =
-                                                lens.serialNumber.trim(),
+                                                lens.serialNumber?.trim().orEmpty(),
                                             power =
                                                 lens.power.trim(),
                                             batchNumber =
@@ -676,7 +677,7 @@ class SalesRepository(
                             serialNumber =
                                 inventoryUnit
                                     .serialNumber
-                                    .trim(),
+                                    ?.trim().orEmpty(),
 
                             movementType =
                                 "SOLD",
@@ -881,10 +882,10 @@ class SalesRepository(
                         "Serial Number ${unit.serialNumber} does not belong to Product ${saleItem.productName.trim()}."
                     }
 
-                    if (saleLens.serialNumber.trim().isNotBlank()) {
+                    if (saleLens.serialNumber?.trim().orEmpty().isNotBlank()) {
                         require(
-                            unit.serialNumber.trim().equals(
-                                saleLens.serialNumber.trim(),
+                            unit.serialNumber?.trim().orEmpty().equals(
+                                saleLens.serialNumber?.trim().orEmpty(),
                                 ignoreCase = true
                             )
                         ) {
@@ -1010,7 +1011,7 @@ class SalesRepository(
                 stockMovementDao.insertMovement(
                     StockMovementEntity(
                         inventoryUnitId = unit.id,
-                        serialNumber = unit.serialNumber.trim(),
+                        serialNumber = unit.serialNumber?.trim().orEmpty(),
                         movementType = "SALE_EDIT_RETURN",
                         fromStatus = "SOLD",
                         toStatus = toStatus,
@@ -1058,7 +1059,7 @@ class SalesRepository(
                 stockMovementDao.insertMovement(
                     StockMovementEntity(
                         inventoryUnitId = unit.id,
-                        serialNumber = unit.serialNumber.trim(),
+                        serialNumber = unit.serialNumber?.trim().orEmpty(),
                         movementType = "SALE_EDIT_SOLD",
                         fromStatus = fromStatus,
                         toStatus = "SOLD",
@@ -1226,14 +1227,14 @@ class SalesRepository(
                     "Serial Number ${inventoryUnit.serialNumber} cannot be reversed because its current status is ${inventoryUnit.status}. It may already have been returned or used in another transaction."
                 }
 
-                if (lens.serialNumber.trim().isNotBlank()) {
+                if (lens.serialNumber?.trim().orEmpty().isNotBlank()) {
                     require(
                         inventoryUnit.serialNumber
-                            .trim()
-                            .equals(
-                                other = lens.serialNumber.trim(),
+                            ?.trim()
+                            ?.equals(
+                                other = lens.serialNumber?.trim().orEmpty(),
                                 ignoreCase = true
-                            )
+                            ) ?: (lens.serialNumber.isNullOrBlank())
                     ) {
                         "Inventory Serial Number does not match the Sales Invoice snapshot."
                     }
@@ -1261,7 +1262,7 @@ class SalesRepository(
                             inventoryUnit.id,
 
                         serialNumber =
-                            inventoryUnit.serialNumber.trim(),
+                            inventoryUnit.serialNumber?.trim().orEmpty(),
 
                         movementType =
                             "SALES_CANCELLED_RETURN",

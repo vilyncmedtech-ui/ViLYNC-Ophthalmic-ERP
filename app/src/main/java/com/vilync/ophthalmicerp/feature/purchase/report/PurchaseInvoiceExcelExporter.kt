@@ -420,7 +420,7 @@ object PurchaseInvoiceExcelExporter {
                         appendCsvRow(
                             "",
                             "Unit ${index + 1}",
-                            lens.serialNumber,
+                            lens.serialNumber.orEmpty(),
                             formatExpiry(
                                 lens.expiryDate
                             )

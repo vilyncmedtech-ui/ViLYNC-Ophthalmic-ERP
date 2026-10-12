@@ -49,6 +49,8 @@ data class SalesUiState(
 
     val products: List<ProductEntity> = emptyList(),
 
+    val categories: List<String> = emptyList(),
+
     val inStockUnits: List<InventoryUnitEntity> = emptyList(),
 
 
@@ -208,6 +210,12 @@ data class SalesUiState(
     val selectedPower: String = "",
 
     val selectedInventoryUnitIds: Set<Long> = emptySet(),
+
+    val isSerialApplicable: Boolean = true,
+    val isBatchApplicable: Boolean = true,
+    val isExpiryApplicable: Boolean = true,
+    
+    val manualQuantity: String = "1",
 
     val rate: String = "",
 
@@ -442,8 +450,11 @@ data class SalesUiState(
     // =========================================================
 
     val currentQuantity: Int
-        get() =
+        get() = if (isSerialApplicable) {
             selectedInventoryUnitIds.size
+        } else {
+            manualQuantity.toIntOrNull() ?: 0
+        }
 }
 
 
@@ -477,6 +488,8 @@ data class SalesEntryItem(
 
     val totalAmount: Double,
 
+    val isSerialApplicable: Boolean = true,
+
     val selectedUnits: List<SalesSelectedInventoryUnit>
 )
 
@@ -489,7 +502,7 @@ data class SalesSelectedInventoryUnit(
 
     val inventoryUnitId: Long,
 
-    val serialNumber: String,
+    val serialNumber: String?,
 
     val power: String = "",
 

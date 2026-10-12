@@ -49,7 +49,7 @@ class AddPurchaseOrderItemViewModel(
             productId = product.id,
             productName = product.productName,
             model = product.model,
-            category = product.category.name,
+            category = product.category,
             hsnCode = product.hsnCode,
             gstPercent = product.gstPercent,
             purchaseRate = product.purchasePrice,

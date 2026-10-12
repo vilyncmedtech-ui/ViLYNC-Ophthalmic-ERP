@@ -108,7 +108,7 @@ class PurchaseViewModel(
                     productId = product.id,
                     productName = product.productName,
                     model = product.model,
-                    category = product.category.name,
+                    category = product.category,
                     hsnCode = product.hsnCode,
                     power = initialPower,
                     quantity = initialQty.coerceAtLeast(1),
@@ -857,7 +857,7 @@ class PurchaseViewModel(
                 }
                 .map {
                     it
-                        .trim()
+                        ?.trim().orEmpty()
                         .uppercase()
                 }
                 .filter {
@@ -871,7 +871,7 @@ class PurchaseViewModel(
             newItem.lensDetails
                 .map {
                     it.serialNumber
-                        .trim()
+                        ?.trim().orEmpty()
                         .uppercase()
                 }
                 .filter {
@@ -1136,7 +1136,6 @@ class PurchaseViewModel(
 
                             category =
                                 product?.category
-                                    ?.name
                                     ?: "",
 
                             hsnCode =
@@ -1576,7 +1575,7 @@ class PurchaseViewModel(
 
                     if (
                         item.lensDetails.any {
-                            it.serialNumber.trim().isBlank()
+                            it.serialNumber?.trim().orEmpty().isBlank()
                         }
                     ) {
                         android.util.Log.e("PURCHASE_SAVE_TRACE", "VM: Validation FAIL - IOL Item at $index has blank serial")
@@ -1613,7 +1612,7 @@ class PurchaseViewModel(
                 .flatMap { item ->
                     item.lensDetails.map { lens ->
                         lens.serialNumber
-                            .trim()
+                            ?.trim().orEmpty()
                             .uppercase()
                     }
                 }
@@ -1739,7 +1738,7 @@ class PurchaseViewModel(
                         val lensEntities = item.lensDetails.map { lens ->
                             PurchaseLensEntity(
                                 purchaseItemId = 0L,
-                                serialNumber = lens.serialNumber.trim().uppercase(),
+                                serialNumber = lens.serialNumber?.trim().orEmpty().uppercase(),
                                 expiryDate = lens.expiryDate.trim()
                             )
                         }
@@ -1751,7 +1750,7 @@ class PurchaseViewModel(
                     stateForSave.items
                         .flatMap { item ->
                             item.lensDetails.map { lens ->
-                                lens.serialNumber.trim().uppercase()
+                                lens.serialNumber?.trim().orEmpty().uppercase()
                             }
                         }
                         .filter { it.isNotBlank() }

@@ -331,8 +331,10 @@ private fun ReportBody(
             }
 
             if (uiState.gstr1Filter == Gstr1InvoiceFilter.ALL || uiState.gstr1Filter == Gstr1InvoiceFilter.B2C) {
-                ReportSectionTitle("B2C Invoices")
-                ReportDocumentRows(snapshot.b2cSales)
+                ReportSectionTitle("B2C Large Invoices (> Threshold)")
+                ReportDocumentRows(snapshot.b2cLargeSales)
+                ReportSectionTitle("B2C Small Invoices")
+                ReportDocumentRows(snapshot.b2cSmallSales)
             }
         }
 
@@ -340,10 +342,13 @@ private fun ReportBody(
             ReportSummaryCards(
                 "Outward Taxable" to snapshot.outputTaxable,
                 "Output GST" to snapshot.outputGst,
-                "Input GST / ITC" to snapshot.inputGst,
+                "Confirmed Eligible ITC" to snapshot.confirmedEligibleInputGst,
+                "Pending Review ITC" to snapshot.pendingReviewInputGst,
+                "Ineligible ITC" to snapshot.ineligibleInputGst,
+                "ITC Reversals" to snapshot.reversalInputGst,
                 "Net GST Position" to snapshot.netGstPosition
             )
-            ReportMessageCard("Purchase ITC is shown from persisted purchase GST totals.")
+            ReportMessageCard("Net GST Position is calculated using Confirmed Eligible ITC and Adjusted Output GST.")
         }
 
         GstReportType.SALES_REGISTER -> {
@@ -417,11 +422,15 @@ private fun ReportBody(
 
         GstReportType.B2C -> {
             ReportSummaryCards(
-                "B2C Invoices" to snapshot.b2cSales.size.toDouble(),
-                "Taxable Value" to snapshot.b2cSales.sumOf { it.taxableAmount },
-                "GST" to snapshot.b2cSales.sumOf { it.totalGst }
+                "B2C Large Invoices" to snapshot.b2cLargeSales.size.toDouble(),
+                "B2C Large Taxable" to snapshot.b2cLargeSales.sumOf { it.taxableAmount },
+                "B2C Small Invoices" to snapshot.b2cSmallSales.size.toDouble(),
+                "B2C Small Taxable" to snapshot.b2cSmallSales.sumOf { it.taxableAmount }
             )
-            ReportDocumentRows(snapshot.b2cSales)
+            ReportSectionTitle("B2C Large Invoices (> Threshold)")
+            ReportDocumentRows(snapshot.b2cLargeSales)
+            ReportSectionTitle("B2C Small Invoices")
+            ReportDocumentRows(snapshot.b2cSmallSales)
         }
 
         GstReportType.RETURNS -> {
@@ -436,7 +445,11 @@ private fun ReportBody(
         GstReportType.ITC -> {
             ReportSummaryCards(
                 "Purchase Taxable Value" to snapshot.inputTaxable,
-                "Total Input GST / ITC" to snapshot.inputGst
+                "Total Recorded Purchase GST" to snapshot.inputGst,
+                "Confirmed Eligible ITC" to snapshot.confirmedEligibleInputGst,
+                "Pending Review ITC" to snapshot.pendingReviewInputGst,
+                "Ineligible ITC" to snapshot.ineligibleInputGst,
+                "ITC Reversals" to snapshot.reversalInputGst
             )
             ReportDocumentRows(snapshot.purchases)
         }

@@ -112,7 +112,7 @@ class StockAdjustmentViewModel(
                 state.availableSerials
             } else {
                 state.availableSerials.filter { 
-                    it.serialNumber.contains(query, ignoreCase = true) 
+                    it.serialNumber?.contains(query, ignoreCase = true) == true
                 }
             }
             state.copy(
@@ -127,7 +127,7 @@ class StockAdjustmentViewModel(
         _uiState.update { 
             it.copy(
                 selectedSerialId = unit.id,
-                serialSearchQuery = unit.serialNumber,
+                serialSearchQuery = unit.serialNumber.orEmpty(),
                 filteredSerials = emptyList() // Hide suggestions
             ) 
         }

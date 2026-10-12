@@ -91,7 +91,7 @@ object PurchaseValidator {
             val cleanedSerialNumbers =
                 item.lensDetails.map { lensDetail ->
 
-                    lensDetail.serialNumber.trim()
+                    lensDetail.serialNumber?.trim().orEmpty()
                 }
 
 

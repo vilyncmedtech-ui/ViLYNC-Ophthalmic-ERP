@@ -14,6 +14,8 @@ data class SalesRegisterRow(
     val sgstAmount: Double? = null,
     val igstAmount: Double? = null,
     val secondaryInfo: String = "",
+    val itemCount: Int = 0,
+    val itemSummary: String = "",
     val creditNoteNumber: String? = null,
     val financialYearStart: Int = 0,
     val createdAt: Long = 0,

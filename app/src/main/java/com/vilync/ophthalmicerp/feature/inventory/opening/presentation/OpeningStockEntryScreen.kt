@@ -16,6 +16,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vilync.ophthalmicerp.feature.inventory.opening.domain.OpeningStockCancellationReviewItem
+import com.vilync.ophthalmicerp.feature.inventory.opening.domain.UnitCancellationStatus
 import java.util.*
 
 @Composable
@@ -37,8 +39,6 @@ fun OpeningStockEntryScreen(
     }
     val context = LocalContext.current
     val calendar = Calendar.getInstance()
-    var showCancelDialog by remember { mutableStateOf(false) }
-    var cancelReason by remember { mutableStateOf("") }
 
     val datePickerDialog = DatePickerDialog(
         context,
@@ -192,38 +192,12 @@ fun OpeningStockEntryScreen(
                 Text(uiState.errorMessage!!, color = Color.Red, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
             }
 
-            if (showCancelDialog) {
-                AlertDialog(
-                    onDismissRequest = { showCancelDialog = false },
-                    title = { Text("Cancel Opening Stock") },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Are you sure you want to cancel this entry? This will reverse all physical inventory units.")
-                            OutlinedTextField(
-                                value = cancelReason,
-                                onValueChange = { cancelReason = it },
-                                label = { Text("Reason for cancellation") },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                if (cancelReason.isNotBlank()) {
-                                    viewModel.cancel(cancelReason)
-                                    showCancelDialog = false
-                                }
-                            },
-                            enabled = cancelReason.isNotBlank()
-                        ) {
-                            Text("YES, CANCEL", color = Color.Red)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showCancelDialog = false }) {
-                            Text("KEEP DOCUMENT")
-                        }
+            if (uiState.cancellationReviewItems != null) {
+                CancellationReviewDialog(
+                    items = uiState.cancellationReviewItems!!,
+                    onDismiss = viewModel::dismissCancellationReview,
+                    onConfirm = { units, reason ->
+                        viewModel.confirmCancellation(units, reason)
                     }
                 )
             }
@@ -248,7 +222,7 @@ fun OpeningStockEntryScreen(
                 }
             } else if (uiState.isPosted) {
                 Button(
-                    onClick = { showCancelDialog = true },
+                    onClick = { viewModel.initiateCancellation() },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB42318))
                 ) {
@@ -257,6 +231,79 @@ fun OpeningStockEntryScreen(
             }
         }
     }
+}
+
+@Composable
+fun CancellationReviewDialog(
+    items: List<OpeningStockCancellationReviewItem>,
+    onDismiss: () -> Unit,
+    onConfirm: (List<Long>, String) -> Unit
+) {
+    var reason by remember { mutableStateOf("") }
+    val availableUnits = items.filter { it.status == UnitCancellationStatus.AVAILABLE }
+    val lockedUnits = items.filter { it.status == UnitCancellationStatus.LOCKED }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Review Cancellation") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 400.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    "You are about to cancel available units. Used units are locked to preserve data integrity.",
+                    fontSize = 14.sp
+                )
+
+                OutlinedTextField(
+                    value = reason,
+                    onValueChange = { reason = it },
+                    label = { Text("Reason for cancellation *") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Items to Cancel (${availableUnits.size}):", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    availableUnits.forEach { item ->
+                        Text(
+                            "• ${item.productName}${if (item.serialNumber != null) " (SN: ${item.serialNumber})" else ""}",
+                            fontSize = 12.sp,
+                            color = Color(0xFF027A48)
+                        )
+                    }
+
+                    if (lockedUnits.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("Locked Items (${lockedUnits.size}):", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.Red)
+                        lockedUnits.forEach { item ->
+                            Text(
+                                "• ${item.productName}${if (item.serialNumber != null) " (SN: ${item.serialNumber})" else ""} — ${item.lockReason}",
+                                fontSize = 12.sp,
+                                color = Color.Red
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(availableUnits.map { it.inventoryUnitId }, reason) },
+                enabled = reason.isNotBlank() && availableUnits.isNotEmpty(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Red)
+            ) {
+                Text("CONFIRM CANCELLATION")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("CLOSE")
+            }
+        }
+    )
 }
 
 @Composable
@@ -285,7 +332,7 @@ private fun ItemRow(index: Int, item: OpeningStockUiItem, showRemove: Boolean, o
                     if (item.power.isNotBlank()) append(" | ${item.power}")
                     append(" | Qty ${item.quantity}")
                     
-                    if (item.trackingType == "SERIAL") {
+                    if (item.trackingType == "SERIAL" && !item.serialNumber.isNullOrBlank()) {
                         append(" | SN: ${item.serialNumber}")
                     } else if (item.batchNumber.isNotBlank()) {
                         append(" | Batch: ${item.batchNumber}")

@@ -16,7 +16,7 @@ data class ProductMaster(
 
     val model: String = "",
 
-    val category: ProductCategory = ProductCategory.OTHER,
+    val category: String = "OTHER",
 
     val unit: ProductUnit = ProductUnit.PCS,
 

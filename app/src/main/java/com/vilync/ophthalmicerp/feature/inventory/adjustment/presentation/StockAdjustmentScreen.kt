@@ -168,7 +168,7 @@ fun StockAdjustmentScreen(
                                 ) {
                                     uiState.filteredSerials.take(10).forEach { unit ->
                                         DropdownMenuItem(
-                                            text = { Text(unit.serialNumber) },
+                                            text = { Text(unit.serialNumber.orEmpty()) },
                                             onClick = {
                                                 viewModel.onSerialSelected(unit)
                                                 serialExpanded = false

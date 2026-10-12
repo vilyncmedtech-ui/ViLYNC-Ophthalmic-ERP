@@ -30,7 +30,8 @@ data class PurchaseLensEntity(
     val purchaseItemId: Long,
 
     // Unique physical IOL serial number
-    val serialNumber: String,
+    // Nullable for items where serial is not applicable.
+    val serialNumber: String?,
 
     // Expiry in MMYY format
     // Example: 1229 = December 2029

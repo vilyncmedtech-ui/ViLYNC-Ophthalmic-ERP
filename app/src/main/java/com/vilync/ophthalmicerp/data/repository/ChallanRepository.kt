@@ -185,7 +185,7 @@ class ChallanRepository(
         }
 
         val inventoryIds =
-            items.map { it.inventoryUnitId }
+            items.mapNotNull { it.inventoryUnitId }
 
         require(
             inventoryIds.distinct().size == inventoryIds.size
@@ -200,22 +200,25 @@ class ChallanRepository(
 
             items.forEach { item ->
 
-                val unit =
-                    inventoryDao.getById(item.inventoryUnitId)
-                        ?: error(
-                            "Inventory unit not found for serial ${item.serialNumber}."
-                        )
+                val unitId = item.inventoryUnitId
+                if (unitId != null && unitId > 0) {
+                    val unit =
+                        inventoryDao.getById(unitId)
+                            ?: error(
+                                "Inventory unit not found for serial ${item.serialNumber}."
+                            )
 
-                require(
-                    unit.status.trim().uppercase() == "IN_STOCK"
-                ) {
-                    "Serial ${unit.serialNumber} is no longer IN_STOCK."
-                }
+                    require(
+                        unit.status.trim().uppercase() == "IN_STOCK"
+                    ) {
+                        "Serial ${unit.serialNumber} is no longer IN_STOCK."
+                    }
 
-                require(
-                    unit.productId == item.productId
-                ) {
-                    "Product mismatch for serial ${unit.serialNumber}."
+                    require(
+                        unit.productId == item.productId
+                    ) {
+                        "Product mismatch for serial ${unit.serialNumber}."
+                    }
                 }
             }
 
@@ -252,25 +255,28 @@ class ChallanRepository(
 
             finalItems.forEach { item ->
 
-                inventoryDao.updateStatus(
-                    unitId = item.inventoryUnitId,
-                    newStatus = "ON_CHALLAN"
-                )
-
-                movementDao.insertMovement(
-                    StockMovementEntity(
-                        inventoryUnitId = item.inventoryUnitId,
-                        serialNumber = item.serialNumber.trim(),
-                        movementType = "CHALLAN_ISSUED",
-                        fromStatus = "IN_STOCK",
-                        toStatus = "ON_CHALLAN",
-                        partyName = challan.customerName.trim(),
-                        referenceNumber = challan.challanNumber.trim(),
-                        movementDate = challan.challanDate.trim(),
-                        remarks =
-                            "Issued through Challan ${challan.challanNumber.trim()}"
+                val unitId = item.inventoryUnitId
+                if (unitId != null && unitId > 0) {
+                    inventoryDao.updateStatus(
+                        unitId = unitId,
+                        newStatus = "ON_CHALLAN"
                     )
-                )
+
+                    movementDao.insertMovement(
+                        StockMovementEntity(
+                            inventoryUnitId = unitId,
+                            serialNumber = item.serialNumber?.trim().orEmpty(),
+                            movementType = "CHALLAN_ISSUED",
+                            fromStatus = "IN_STOCK",
+                            toStatus = "ON_CHALLAN",
+                            partyName = challan.customerName.trim(),
+                            referenceNumber = challan.challanNumber.trim(),
+                            movementDate = challan.challanDate.trim(),
+                            remarks =
+                            "Issued through Challan ${challan.challanNumber.trim()}"
+                        )
+                    )
+                }
             }
 
             challanId
@@ -310,16 +316,16 @@ class ChallanRepository(
                 challanDao.getItemsByChallanId(challanId)
 
             val existingInventoryIds =
-                existingItems.map { it.inventoryUnitId }.toSet()
+                existingItems.mapNotNull { it.inventoryUnitId }.toSet()
 
             val newInventoryIds =
-                items.map { it.inventoryUnitId }.toSet()
+                items.mapNotNull { it.inventoryUnitId }.toSet()
 
 
             // 1. Items to Remove (were in old list, not in new list)
             val toRemove =
                 existingItems.filter {
-                    it.inventoryUnitId !in newInventoryIds
+                    it.inventoryUnitId != null && it.inventoryUnitId !in newInventoryIds
                 }
 
             toRemove.forEach { item ->
@@ -329,67 +335,73 @@ class ChallanRepository(
                 }
 
                 // Return to Stock
-                inventoryDao.updateStatus(
-                    unitId = item.inventoryUnitId,
-                    newStatus = "IN_STOCK"
-                )
-
-                movementDao.insertMovement(
-                    StockMovementEntity(
-                        inventoryUnitId = item.inventoryUnitId,
-                        serialNumber = item.serialNumber.trim(),
-                        movementType = "CHALLAN_REMOVED",
-                        fromStatus = "ON_CHALLAN",
-                        toStatus = "IN_STOCK",
-                        partyName = challan.customerName.trim(),
-                        referenceNumber = challan.challanNumber.trim(),
-                        movementDate = challan.challanDate.trim(),
-                        remarks =
-                            "Removed from Challan ${challan.challanNumber.trim()} during edit."
+                val unitId = item.inventoryUnitId
+                if (unitId != null && unitId > 0) {
+                    inventoryDao.updateStatus(
+                        unitId = unitId,
+                        newStatus = "IN_STOCK"
                     )
-                )
+
+                    movementDao.insertMovement(
+                        StockMovementEntity(
+                            inventoryUnitId = unitId,
+                            serialNumber = item.serialNumber?.trim().orEmpty(),
+                            movementType = "CHALLAN_REMOVED",
+                            fromStatus = "ON_CHALLAN",
+                            toStatus = "IN_STOCK",
+                            partyName = challan.customerName.trim(),
+                            referenceNumber = challan.challanNumber.trim(),
+                            movementDate = challan.challanDate.trim(),
+                            remarks =
+                            "Removed from Challan ${challan.challanNumber.trim()} during edit."
+                        )
+                    )
+                }
             }
 
 
             // 2. Items to Add (are in new list, were not in old list)
             val toAdd =
                 items.filter {
-                    it.inventoryUnitId !in existingInventoryIds
+                    it.inventoryUnitId != null && it.inventoryUnitId !in existingInventoryIds
                 }
 
             toAdd.forEach { item ->
 
-                val unit =
-                    inventoryDao.getById(item.inventoryUnitId)
-                        ?: error(
-                            "Inventory unit not found for serial ${item.serialNumber}."
-                        )
+                val unitId = item.inventoryUnitId
+                if (unitId != null && unitId > 0) {
+                    val unit =
+                        inventoryDao.getById(unitId)
+                            ?: error(
+                                "Inventory unit not found for serial ${item.serialNumber}."
+                            )
 
-                require(
-                    unit.status.trim().uppercase() == "IN_STOCK"
-                ) {
-                    "Serial ${unit.serialNumber} is no longer IN_STOCK."
-                }
+                    require(
+                        unit.status.trim().uppercase() == "IN_STOCK"
+                    ) {
+                        "Serial ${unit.serialNumber} is no longer IN_STOCK."
+                    }
 
-                inventoryDao.updateStatus(
-                    unitId = item.inventoryUnitId,
-                    newStatus = "ON_CHALLAN"
-                )
-
-                movementDao.insertMovement(
-                    StockMovementEntity(
-                        inventoryUnitId = item.inventoryUnitId,
-                        serialNumber = item.serialNumber.trim(),
-                        movementType = "CHALLAN_ISSUED",
-                        fromStatus = "IN_STOCK",
-                        toStatus = "ON_CHALLAN",
-                        partyName = challan.customerName.trim(),
-                        referenceNumber = challan.challanNumber.trim(),
-                        movementDate = challan.challanDate.trim(),
-                        remarks =
-                            "Issued through Challan ${challan.challanNumber.trim()} (Edited)."
+                    inventoryDao.updateStatus(
+                        unitId = unitId,
+                        newStatus = "ON_CHALLAN"
                     )
-                )
+
+                    movementDao.insertMovement(
+                        StockMovementEntity(
+                            inventoryUnitId = unitId,
+                            serialNumber = item.serialNumber?.trim().orEmpty(),
+                            movementType = "CHALLAN_ISSUED",
+                            fromStatus = "IN_STOCK",
+                            toStatus = "ON_CHALLAN",
+                            partyName = challan.customerName.trim(),
+                            referenceNumber = challan.challanNumber.trim(),
+                            movementDate = challan.challanDate.trim(),
+                            remarks =
+                            "Issued through Challan ${challan.challanNumber.trim()} (Edited)."
+                        )
+                    )
+                }
             }
 
 
@@ -418,9 +430,9 @@ class ChallanRepository(
             val existingInvoicedItems = existingItems.filter { it.settlementStatus == "INVOICED" }
 
             // Verify that all existing invoiced items are still in the new list
-            val missingInvoiced = existingInvoicedItems.filter { it.inventoryUnitId !in newInventoryIds }
+            val missingInvoiced = existingInvoicedItems.filter { it.inventoryUnitId != null && it.inventoryUnitId !in newInventoryIds }
             require(missingInvoiced.isEmpty()) {
-                "Cannot remove already invoiced serial numbers: ${missingInvoiced.joinToString { it.serialNumber }}."
+                "Cannot remove already invoiced serial numbers: ${missingInvoiced.joinToString { it.serialNumber ?: "N/A" }}."
             }
 
             // Delete only the PENDING ones that were replaced or removed
@@ -442,6 +454,77 @@ class ChallanRepository(
             // If there are rate changes for INVOICED items, they are typically not allowed.
 
             challanId
+        }
+    }
+
+    suspend fun cancelChallan(
+        challanId: Long,
+        cancellationReason: String
+    ) {
+        require(challanId > 0L) { "Valid Delivery Challan is required." }
+        val normalizedReason = cancellationReason.trim()
+        require(normalizedReason.isNotBlank()) { "Cancellation reason is required." }
+
+        val db = requireNotNull(database) { "AppDatabase is required for challan cancellation." }
+
+        db.withTransaction {
+            val challan = challanDao.getChallanById(challanId)
+                ?: error("Delivery Challan could not be found.")
+
+            require(!challan.status.trim().equals("CANCELLED", ignoreCase = true)) {
+                "Delivery Challan is already cancelled."
+            }
+
+            require(!challan.status.trim().equals("SETTLED", ignoreCase = true)) {
+                "A fully settled Delivery Challan cannot be cancelled. Cancel the corresponding Sales Invoice first."
+            }
+
+            val items = challanDao.getItemsByChallanId(challanId)
+            val inventoryDao = db.inventoryDao()
+            val movementDao = db.stockMovementDao()
+
+            items.forEach { item ->
+                require(item.settlementStatus.trim().equals("PENDING", ignoreCase = true)) {
+                    "Cannot cancel Challan because serial ${item.serialNumber} has already been invoiced."
+                }
+
+                val unitId = item.inventoryUnitId
+                if (unitId != null && unitId > 0L) {
+                    val inventoryUnit = inventoryDao.getById(unitId)
+                    if (inventoryUnit != null) {
+                        require(
+                            inventoryUnit.status.trim().equals("ON_CHALLAN", ignoreCase = true)
+                        ) {
+                            "Inventory unit ${inventoryUnit.serialNumber} is not ON_CHALLAN (current status: ${inventoryUnit.status})."
+                        }
+
+                        inventoryDao.updateStatus(
+                            unitId = unitId,
+                            newStatus = "IN_STOCK"
+                        )
+
+                        movementDao.insertMovement(
+                            StockMovementEntity(
+                                inventoryUnitId = unitId,
+                                serialNumber = item.serialNumber?.trim().orEmpty(),
+                                movementType = "CHALLAN_CANCELLED",
+                                fromStatus = "ON_CHALLAN",
+                                toStatus = "IN_STOCK",
+                                partyName = challan.customerName.trim(),
+                                referenceNumber = challan.challanNumber.trim(),
+                                movementDate = challan.challanDate.trim(),
+                                remarks = "Stock returned to inventory because Delivery Challan ${challan.challanNumber.trim()} was cancelled. Reason: $normalizedReason"
+                            )
+                        )
+                    }
+                }
+            }
+
+            challanDao.markChallanCancelled(
+                challanId = challan.id,
+                reason = normalizedReason,
+                cancelledAt = System.currentTimeMillis()
+            )
         }
     }
 }

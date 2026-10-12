@@ -179,13 +179,13 @@ class PaymentViewModel(
             _uiState.update { it.copy(isLoading = true) }
             val tx = financialTransactionRepository.getTransactionById(id)
             if (tx != null) {
-                val party = partyRepository.getPartyById(tx.partyId)
+                val party = tx.partyId?.let { partyRepository.getPartyById(it) }
                 val account = accountRepository.getAccountById(tx.accountId)
                 _uiState.update { 
                     it.copy(
                         isLoading = false,
                         selectedTransaction = tx,
-                        selectedPartyName = party?.partyName ?: "Unknown",
+                        selectedPartyName = party?.partyName ?: "Internal Account",
                         selectedAccountName = account?.name ?: "Unknown"
                     ) 
                 }
@@ -204,7 +204,7 @@ class PaymentViewModel(
                         id = 0L,
                         amount = tx.amount.toString(),
                         selectedAccountId = tx.accountId,
-                        selectedPartyId = tx.partyId,
+                        selectedPartyId = tx.partyId ?: 0L,
                         reference = "COPY: " + tx.referenceNumber,
                         remarks = tx.remarks,
                         isEditMode = false
@@ -219,7 +219,7 @@ class PaymentViewModel(
             _uiState.update { it.copy(isLoading = true, isEditMode = true) }
             val tx = financialTransactionRepository.getTransactionById(id)
             if (tx != null && (tx.status == "DRAFT" || tx.status == "POSTED")) {
-                val party = partyRepository.getPartyById(tx.partyId)
+                val party = tx.partyId?.let { partyRepository.getPartyById(it) }
                 _uiState.update { 
                     it.copy(
                         isLoading = false,
@@ -227,7 +227,7 @@ class PaymentViewModel(
                         date = tx.transactionDate,
                         amount = tx.amount.toString(),
                         selectedAccountId = tx.accountId,
-                        selectedPartyId = tx.partyId,
+                        selectedPartyId = tx.partyId ?: 0L,
                         reference = tx.referenceNumber,
                         remarks = tx.remarks
                     ) 

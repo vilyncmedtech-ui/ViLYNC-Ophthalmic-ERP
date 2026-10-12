@@ -23,10 +23,9 @@ if (localPropertiesFile.exists()) {
 }
 
 val gstApiKey =
-    localProperties.getProperty(
-        "GST_API_KEY",
-        ""
-    )
+    localProperties.getProperty("GST_API_KEY")
+        ?: System.getenv("GST_API_KEY")
+        ?: ""
 
 val googleWebClientId =
     localProperties.getProperty(

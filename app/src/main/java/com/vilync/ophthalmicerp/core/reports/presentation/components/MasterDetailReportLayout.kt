@@ -74,21 +74,21 @@ fun MasterDetailReportLayout(
                             text = { Text("Print Report") },
                             onClick = {
                                 showExportMenu = false
-                                UniversalExportSuite.print(context, schema, uiState.rows)
+                                UniversalExportSuite.print(context, schema, uiState.filteredRows, uiState.visibleColumnIds, uiState.summaries, uiState.filters)
                             }
                         )
                         DropdownMenuItem(
                             text = { Text("Export PDF") },
                             onClick = {
                                 showExportMenu = false
-                                UniversalExportSuite.exportPdfAndShare(context, schema, uiState.rows)
+                                UniversalExportSuite.exportPdfAndShare(context, schema, uiState.filteredRows, uiState.visibleColumnIds, uiState.summaries, uiState.filters)
                             }
                         )
                         DropdownMenuItem(
                             text = { Text("Export Excel") },
                             onClick = {
                                 showExportMenu = false
-                                UniversalExportSuite.exportExcelAndShare(context, schema, uiState.rows)
+                                UniversalExportSuite.exportExcelAndShare(context, schema, uiState.filteredRows, uiState.visibleColumnIds, uiState.summaries, uiState.filters)
                             }
                         )
                     }
@@ -134,7 +134,9 @@ fun MasterDetailReportLayout(
             modifier = Modifier.fillMaxWidth().weight(1f),
             rows = uiState.filteredRows,
             schema = schema,
-            isLoading = uiState.isLoading
+            isLoading = uiState.isLoading,
+            summaries = uiState.summaries,
+            filters = uiState.filters
         )
     }
 }

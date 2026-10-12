@@ -20,7 +20,7 @@ object SampleIssueExportSuite {
                 listOf(
                     it.productName,
                     it.power,
-                    it.serialNumber,
+                    it.serialNumber.orEmpty(),
                     it.batchNumber,
                     it.expiryDate
                 )
@@ -46,7 +46,7 @@ object SampleIssueExportSuite {
                 listOf(
                     it.productName,
                     it.power,
-                    it.serialNumber,
+                    it.serialNumber.orEmpty(),
                     it.batchNumber,
                     it.expiryDate
                 )
@@ -87,7 +87,7 @@ object SampleIssueExportSuite {
             row()
             row("Product", "Power", "Serial Number", "Batch", "Expiry", "Status")
             items.forEach { itm ->
-                row(itm.productName, itm.power, itm.serialNumber, itm.batchNumber, itm.expiryDate, itm.settlementStatus)
+                row(itm.productName, itm.power, itm.serialNumber.orEmpty(), itm.batchNumber, itm.expiryDate, itm.settlementStatus)
             }
             row()
             row("Remarks", sample.remarks)

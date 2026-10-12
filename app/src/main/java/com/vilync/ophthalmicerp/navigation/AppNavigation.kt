@@ -97,8 +97,17 @@ import com.vilync.ophthalmicerp.feature.master.party.presentation.PartyListViewM
 import com.vilync.ophthalmicerp.feature.master.party.presentation.PartyMasterScreen
 import com.vilync.ophthalmicerp.feature.master.party.presentation.PartyMasterViewModel
 import com.vilync.ophthalmicerp.feature.master.party.presentation.PartyMasterViewModelFactory
+import com.vilync.ophthalmicerp.feature.product.data.ProductCategoryRepository
 import com.vilync.ophthalmicerp.feature.master.party.gst.GstinLookupRepository
+import com.vilync.ophthalmicerp.feature.payment.presentation.VoucherViewModel
+import com.vilync.ophthalmicerp.feature.payment.presentation.VoucherViewModelFactory
+import com.vilync.ophthalmicerp.feature.payment.presentation.VoucherListScreen
+import com.vilync.ophthalmicerp.feature.payment.presentation.VoucherEntryScreen
 import com.vilync.ophthalmicerp.feature.master.party.gst.GstinLookupService
+
+import com.vilync.ophthalmicerp.feature.purchase.uploads.PurchaseUploadsScreen
+import com.vilync.ophthalmicerp.feature.purchase.uploads.PurchaseUploadsViewModel
+import com.vilync.ophthalmicerp.feature.purchase.uploads.PurchaseUploadsViewModelFactory
 
 private data class SalesCategoryConfig(
     val title: String,
@@ -125,6 +134,7 @@ fun AppNavigation() {
     val auditTrailRepository = AuditTrailRepository(auditTrailDao = purchaseDatabase.auditTrailDao())
     val companyProfileRepository = CompanyProfileRepository(companyProfileDao = purchaseDatabase.companyProfileDao())
     val numberingRepository = remember { DocumentNumberingRepository(purchaseDatabase) }
+    val categoryRepository = remember { ProductCategoryRepository(purchaseDatabase.productCategoryDao()) }
 
     // GOOGLE BACKUP MODULE
     val googleAuthManager = remember { GoogleAuthManager(context) }
@@ -462,7 +472,11 @@ fun AppNavigation() {
             val productMasterViewModel: ProductMasterViewModel = viewModel(factory = object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return ProductMasterViewModel(repository = ProductMasterRepository(productDao = purchaseDatabase.productDao()), partyRepository = purchasePartyRepository) as T
+                    return ProductMasterViewModel(
+                        repository = ProductMasterRepository(productDao = purchaseDatabase.productDao()),
+                        partyRepository = purchasePartyRepository,
+                        categoryRepository = categoryRepository
+                    ) as T
                 }
             })
             LaunchedEffect(productId) {
@@ -525,7 +539,8 @@ fun AppNavigation() {
                 factory = SalesRegisterViewModelFactory(
                     repository = SalesRegisterRepository(
                         database = purchaseDatabase,
-                        salesRepository = salesRepository
+                        salesRepository = salesRepository,
+                        challanRepository = challanRepository
                     ),
                     registerType = registerType,
                     currentFinancialYear = currentFinancialYear
@@ -539,10 +554,12 @@ fun AppNavigation() {
                     navController.navigate(registerType.newDocumentRoute)
                 },
                 onViewDetail = { id ->
-                    navController.navigate(registerType.getDetailRoute(id))
+                    val dest = registerType.getDetailRoute(id)
+                    navController.navigate(dest)
                 },
                 onEditInvoice = { id ->
-                    navController.navigate(registerType.getEditRoute(id))
+                    val editDest = registerType.getEditRoute(id)
+                    navController.navigate(editDest)
                 }
             )
         }
@@ -609,7 +626,9 @@ fun AppNavigation() {
                     inventoryRepository = salesInventoryRepository,
                     challanRepository = challanRepository,
                     sampleIssueRepository = sampleIssueRepository,
-                    numberingRepository = numberingRepository
+                    categoryRepository = categoryRepository,
+                    numberingRepository = numberingRepository,
+                    companyProfileDao = purchaseDatabase.companyProfileDao()
                 )
             )
             SalesEntryScreen(
@@ -634,8 +653,10 @@ fun AppNavigation() {
                     inventoryRepository = salesInventoryRepository,
                     challanRepository = challanRepository,
                     sampleIssueRepository = sampleIssueRepository,
+                    categoryRepository = categoryRepository,
                     numberingRepository = numberingRepository,
-                    editSaleId = saleId
+                    editSaleId = saleId,
+                    companyProfileDao = purchaseDatabase.companyProfileDao()
                 )
             )
             SalesEntryScreen(
@@ -834,7 +855,24 @@ fun AppNavigation() {
                 onPurchaseRegister = { navController.navigate("purchase_register") },
                 onPurchaseReturn = { navController.navigate("purchase_return") },
                 onPurchaseReturnRegister = { navController.navigate("purchase_return_saved_register") },
-                onPurchaseOrderRegister = { navController.navigate("purchase_order_register") }
+                onPurchaseOrderRegister = { navController.navigate("purchase_order_register") },
+                onPurchaseUploads = { navController.navigate("purchase_uploads") }
+            )
+        }
+
+        composable(route = "purchase_uploads") {
+            val uploadsViewModel: PurchaseUploadsViewModel = viewModel(
+                factory = PurchaseUploadsViewModelFactory(
+                    purchaseRepository = purchaseRepository,
+                    partyRepository = purchasePartyRepository,
+                    productRepository = purchaseProductRepository,
+                    currentFinancialYear = currentFinancialYear
+                )
+            )
+            PurchaseUploadsScreen(
+                viewModel = uploadsViewModel,
+                onBack = { navController.popBackStack() },
+                onDashboard = { navController.navigate("dashboard") }
             )
         }
 
@@ -1018,7 +1056,13 @@ fun AppNavigation() {
                 )
             }
 
-            val addPurchaseItemViewModel: AddPurchaseItemViewModel = viewModel(factory = AddPurchaseItemViewModelFactory(productRepository = purchaseProductRepository, purchaseRepository = purchaseRepository))
+            val addPurchaseItemViewModel: AddPurchaseItemViewModel = viewModel(
+                factory = AddPurchaseItemViewModelFactory(
+                    productRepository = purchaseProductRepository,
+                    purchaseRepository = purchaseRepository,
+                    categoryRepository = categoryRepository
+                )
+            )
             AddPurchaseItemScreen(
                 viewModel = addPurchaseItemViewModel,
                 onAddItem = { item ->
@@ -1237,7 +1281,10 @@ fun AppNavigation() {
             val stockRegisterViewModel: StockRegisterViewModel = viewModel(factory = object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return StockRegisterViewModel(repository = inventoryStockRepository) as T
+                    return StockRegisterViewModel(
+                        repository = inventoryStockRepository,
+                        purchaseRepository = purchaseRepository
+                    ) as T
                 }
             })
             StockRegisterScreen(viewModel = stockRegisterViewModel, onBack = { navController.popBackStack() }, onDashboard = { navController.navigate("dashboard") })
@@ -1267,7 +1314,8 @@ fun AppNavigation() {
                         repository = openingStockRepository,
                         useCase = openingStockUseCase,
                         productMasterRepository = purchaseProductRepository,
-                        numberingRepository = numberingRepository
+                        numberingRepository = numberingRepository,
+                        categoryRepository = categoryRepository
                     ) as T
                 }
             })
@@ -1283,7 +1331,8 @@ fun AppNavigation() {
                         repository = openingStockRepository,
                         useCase = openingStockUseCase,
                         productMasterRepository = purchaseProductRepository,
-                        numberingRepository = numberingRepository
+                        numberingRepository = numberingRepository,
+                        categoryRepository = categoryRepository
                     ) as T
                 }
             })
@@ -1309,15 +1358,17 @@ fun AppNavigation() {
                             repository = openingStockRepository,
                             useCase = openingStockUseCase,
                             productMasterRepository = purchaseProductRepository,
-                            numberingRepository = numberingRepository
+                            numberingRepository = numberingRepository,
+                            categoryRepository = categoryRepository
                         ) as T
                     }
                 }
             )
             AddOpeningStockItemScreen(
+                viewModel = openingStockViewModel,
                 productRepository = purchaseProductRepository, 
                 onAddItem = { items -> 
-                    items.forEach { openingStockViewModel.addItem(it) }
+                    openingStockViewModel.addItems(items)
                     navController.popBackStack() 
                 }, 
                 onBack = { navController.popBackStack() }
@@ -1331,7 +1382,46 @@ fun AppNavigation() {
                 onPaymentClick = { navController.navigate("payment_entry/PAYMENT") }, 
                 onReceiptRegisterClick = { navController.navigate("payment_register/RECEIPT") }, 
                 onPaymentRegisterClick = { navController.navigate("payment_register/PAYMENT") },
-                onReceivablesEnquiryClick = { navController.navigate("receivables_enquiry") }
+                onReceivablesEnquiryClick = { navController.navigate("receivables_enquiry") },
+                onVouchersClick = { navController.navigate("voucher_list") }
+            )
+        }
+
+        composable(route = "voucher_list") {
+            val voucherViewModel: VoucherViewModel = viewModel(
+                factory = VoucherViewModelFactory(financialTransactionUseCase, accountRepository, financialTransactionRepository)
+            )
+            VoucherListScreen(
+                viewModel = voucherViewModel,
+                onBack = { navController.popBackStack() },
+                onNewVoucher = { 
+                    navController.navigate("voucher_entry/0") 
+                },
+                onEditVoucher = { transactionId ->
+                    navController.navigate("voucher_entry/$transactionId")
+                }
+            )
+        }
+
+        composable(
+            route = "voucher_entry/{transactionId}",
+            arguments = listOf(navArgument("transactionId") { type = NavType.LongType })
+        ) { backStackEntry ->
+            val transactionId = backStackEntry.arguments?.getLong("transactionId") ?: 0L
+            val voucherViewModel: VoucherViewModel = viewModel(
+                factory = VoucherViewModelFactory(financialTransactionUseCase, accountRepository, financialTransactionRepository)
+            )
+            LaunchedEffect(transactionId) {
+                if (transactionId > 0) {
+                    voucherViewModel.loadForEdit(transactionId)
+                } else {
+                    voucherViewModel.resetForm()
+                }
+            }
+            VoucherEntryScreen(
+                viewModel = voucherViewModel,
+                fyStart = currentFinancialYear,
+                onBack = { navController.popBackStack() }
             )
         }
 

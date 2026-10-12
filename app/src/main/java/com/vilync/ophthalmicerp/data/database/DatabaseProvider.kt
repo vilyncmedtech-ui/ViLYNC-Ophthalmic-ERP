@@ -14,7 +14,7 @@ object DatabaseProvider {
 
     private const val TAG = "DATABASE_PROVIDER"
     private const val DB_NAME = "vilync_ophthalmic_erp_database"
-    private const val EXPECTED_VERSION = 34
+    private const val EXPECTED_VERSION = 39
 
     @Volatile
     private var INSTANCE: AppDatabase? = null
@@ -44,8 +44,11 @@ object DatabaseProvider {
                     AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25,
                     AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28,
                     AppDatabase.MIGRATION_28_29, AppDatabase.MIGRATION_29_30, AppDatabase.MIGRATION_30_31,
-                    AppDatabase.MIGRATION_31_32, AppDatabase.MIGRATION_32_33, AppDatabase.MIGRATION_33_34
+                    AppDatabase.MIGRATION_31_32, AppDatabase.MIGRATION_32_33, AppDatabase.MIGRATION_33_34,
+                    AppDatabase.MIGRATION_34_35, AppDatabase.MIGRATION_35_36, AppDatabase.MIGRATION_36_37,
+                    AppDatabase.MIGRATION_37_38, AppDatabase.MIGRATION_38_39
                 )
+                .addCallback(AppDatabase.CALLBACK)
                 .fallbackToDestructiveMigration(false)
                 .build()
                 INSTANCE = newInstance

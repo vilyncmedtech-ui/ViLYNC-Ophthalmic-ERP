@@ -79,6 +79,17 @@ interface PurchaseDao {
         purchaseItemId: Long
     ): Flow<List<PurchaseLensEntity>>
 
+    @Query(
+        """
+        SELECT * FROM purchase_lenses
+        WHERE purchaseItemId = :purchaseItemId
+        ORDER BY id ASC
+        """
+    )
+    suspend fun getPurchaseLensesSync(
+        purchaseItemId: Long
+    ): List<PurchaseLensEntity>
+
 
     // =========================================================
     // DUPLICATE INVOICE CHECK - NEW PURCHASE
@@ -541,6 +552,17 @@ interface PurchaseDao {
     fun getPurchaseItems(
         purchaseId: Long
     ): Flow<List<PurchaseItemEntity>>
+
+    @Query(
+        """
+        SELECT * FROM purchase_items
+        WHERE purchaseId = :purchaseId
+        ORDER BY id ASC
+        """
+    )
+    suspend fun getPurchaseItemsSync(
+        purchaseId: Long
+    ): List<PurchaseItemEntity>
 
 
     // =========================================================

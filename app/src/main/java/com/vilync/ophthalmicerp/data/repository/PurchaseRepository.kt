@@ -1,5 +1,6 @@
 package com.vilync.ophthalmicerp.data.repository
 
+import android.util.Log
 import androidx.room.withTransaction
 import com.vilync.ophthalmicerp.data.dao.PurchaseDao
 import com.vilync.ophthalmicerp.data.database.AppDatabase
@@ -156,6 +157,26 @@ class PurchaseRepository(
 
 
     // =========================================================
+    // ORPHANED INVENTORY CLEANUP
+    // =========================================================
+
+    suspend fun cleanupOrphanedPurchaseInventory() {
+        database.withTransaction {
+            val orphanedUnits = database.inventoryDao().getOrphanedPurchaseUnits()
+            orphanedUnits.forEach { unit ->
+                val downstreamMovementCount = database.stockMovementDao().countDownstreamMovements(unit.id)
+                if (downstreamMovementCount > 0 || !unit.status.equals("IN_STOCK", ignoreCase = true)) {
+                    throw Exception("Orphaned stock detected (Serial: ${unit.serialNumber ?: "Non-Serialized"}) but cannot be cleaned up because it has downstream movements or is not IN_STOCK.")
+                }
+                
+                database.stockMovementDao().deletePurchaseReceivedMovement(unit.id)
+                database.inventoryDao().deleteInventoryUnit(unit.id)
+                Log.d("PURCHASE_SAVE_TRACE", "Cleaned up orphaned unit: ${unit.serialNumber}")
+            }
+        }
+    }
+
+    // =========================================================
     // SAVE COMPLETE NEW PURCHASE
     // =========================================================
 
@@ -200,29 +221,25 @@ class PurchaseRepository(
                 
                 val savedItems =
                     purchaseDao
-                        .getPurchaseItems(
+                        .getPurchaseItemsSync(
                             purchaseId = purchaseId
                         )
-                        .first()
 
                 savedItems.forEachIndexed { itemIndex, savedItem ->
                     val savedLenses =
                         purchaseDao
-                            .getPurchaseLenses(
+                            .getPurchaseLensesSync(
                                 purchaseItemId = savedItem.id
                             )
-                            .first()
 
                     savedLenses.forEachIndexed { lensIndex, savedLens ->
-                        val serialNumber = savedLens.serialNumber.trim()
+                        val serialNumber = savedLens.serialNumber?.trim().orEmpty()
 
-                        require(serialNumber.isNotBlank()) {
-                            "Serial number cannot be blank for serial-tracked inventory."
-                        }
-
-                        val inventorySerialExists = database.inventoryDao().serialNumberExists(serialNumber = serialNumber)
-                        require(!inventorySerialExists) {
-                            "Serial Number $serialNumber already exists in Inventory."
+                        if (serialNumber.isNotBlank()) {
+                            val inventorySerialExists = database.inventoryDao().serialNumberExists(serialNumber = serialNumber)
+                            require(!inventorySerialExists) {
+                                "Serial Number $serialNumber already exists in Inventory."
+                            }
                         }
 
                         val finalExpiryDate = savedLens.expiryDate.trim().ifBlank { savedItem.expiryDate.trim() }
@@ -231,7 +248,7 @@ class PurchaseRepository(
                             InventoryUnitEntity(
                                 productId = savedItem.productId,
                                 power = savedItem.power.trim(),
-                                serialNumber = serialNumber,
+                                serialNumber = if (serialNumber.isBlank()) null else serialNumber,
                                 batchNumber = savedItem.batchNumber.trim(),
                                 expiryDate = finalExpiryDate,
                                 receivedDate = purchase.receivedDate.trim(),
@@ -353,7 +370,8 @@ class PurchaseRepository(
                     val serial =
                         lens
                             .serialNumber
-                            .trim()
+                            ?.trim()
+                            .orEmpty()
 
                     if (serial.isNotBlank()) {
 
@@ -377,8 +395,9 @@ class PurchaseRepository(
                     }
                     .map {
                         it.serialNumber
-                            .trim()
-                            .uppercase()
+                            ?.trim()
+                            ?.uppercase()
+                            .orEmpty()
                     }
                     .filter {
                         it.isNotBlank()
@@ -523,14 +542,8 @@ class PurchaseRepository(
                     val serialNumber =
                         savedLens
                             .serialNumber
-                            .trim()
-
-
-                    require(
-                        serialNumber.isNotBlank()
-                    ) {
-                        "Serial number cannot be blank for serial-tracked inventory."
-                    }
+                            ?.trim()
+                            .orEmpty()
 
 
                     // =========================================
@@ -554,11 +567,11 @@ class PurchaseRepository(
                     // =========================================
 
                     val existingUnit =
-                        inventoryDao
-                            .getBySerialNumber(
-                                serialNumber =
-                                    serialNumber
-                            )
+                        if (serialNumber.isNotBlank()) {
+                            inventoryDao.getBySerialNumber(serialNumber = serialNumber)
+                        } else {
+                            null
+                        }
 
 
                     if (existingUnit != null) {
@@ -635,7 +648,7 @@ class PurchaseRepository(
                                                 .trim(),
 
                                         serialNumber =
-                                            serialNumber,
+                                            if (serialNumber.isBlank()) null else serialNumber,
 
                                         batchNumber =
                                             savedItem
@@ -744,11 +757,41 @@ class PurchaseRepository(
             "Valid Purchase ID is required for delete."
         }
 
+        database.withTransaction {
+            // Fetch the purchase to get the invoice number for legacy fallback
+            val purchase = purchaseDao.getPurchaseById(purchaseId)
+            val invoiceNumber = purchase?.invoiceNumber?.trim() ?: ""
 
-        purchaseDao.deleteCompletePurchase(
-            purchaseId =
-                purchaseId
-        )
+            // Check and reverse inventory tracking
+            // Fallback to invoiceNumber lookup for legacy records where purchaseId might be missing
+            val inventoryUnits = database.inventoryDao().getUnitsByPurchaseId(purchaseId).toMutableList()
+            if (invoiceNumber.isNotBlank()) {
+                val legacyUnits = database.inventoryDao().getUnitsByInvoice(invoiceNumber)
+                legacyUnits.forEach { legacyUnit ->
+                    if (inventoryUnits.none { it.id == legacyUnit.id }) {
+                        inventoryUnits.add(legacyUnit)
+                    }
+                }
+            }
+            
+            inventoryUnits.forEach { unit ->
+                val downstreamMovementCount = database.stockMovementDao().countDownstreamMovements(unit.id)
+                require(downstreamMovementCount == 0) {
+                    "Purchase cannot be deleted because Inventory Unit (Serial: ${unit.serialNumber ?: "Non-Serialized"}) has downstream stock movements."
+                }
+                
+                require(unit.status.equals("IN_STOCK", ignoreCase = true)) {
+                    "Purchase cannot be deleted because Inventory Unit (Serial: ${unit.serialNumber ?: "Non-Serialized"}) current status is ${unit.status}."
+                }
+                
+                database.stockMovementDao().deletePurchaseReceivedMovement(unit.id)
+                database.inventoryDao().deleteInventoryUnit(unit.id)
+            }
+
+            purchaseDao.deleteCompletePurchase(
+                purchaseId = purchaseId
+            )
+        }
     }
 
 

@@ -382,4 +382,20 @@ interface ChallanDao {
     fun getPartiesWithLibraryChallans(): Flow<List<com.vilync.ophthalmicerp.master.party.data.PartyEntity>>
     @Query("DELETE FROM challan_items WHERE challanId = :challanId AND settlementStatus = 'PENDING'")
     suspend fun deletePendingItemsByChallanId(challanId: Long)
+
+    @Query(
+        """
+        UPDATE challans
+        SET status = 'CANCELLED',
+            cancelledAt = :cancelledAt,
+            cancellationReason = :reason,
+            updatedAt = :cancelledAt
+        WHERE id = :challanId
+        """
+    )
+    suspend fun markChallanCancelled(
+        challanId: Long,
+        reason: String,
+        cancelledAt: Long
+    )
 }

@@ -21,7 +21,7 @@ data class StockMovementEntity(
     val inventoryUnitId: Long,
 
     // Serial number kept for quick tracking/search
-    val serialNumber: String,
+    val serialNumber: String?,
 
     // Example:
     // PURCHASE_RECEIVED

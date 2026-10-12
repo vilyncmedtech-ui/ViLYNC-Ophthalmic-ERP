@@ -209,7 +209,7 @@ class PurchaseOrderViewModel(
                 productId = product.id,
                 productName = product.productName,
                 model = product.model,
-                category = product.category.name,
+                category = product.category,
                 hsnCode = product.hsnCode,
                 power = power,
                 quantity = qty.coerceAtLeast(1),

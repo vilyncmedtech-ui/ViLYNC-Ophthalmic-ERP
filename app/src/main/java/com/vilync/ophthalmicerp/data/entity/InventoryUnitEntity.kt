@@ -24,7 +24,8 @@ data class InventoryUnitEntity(
     val power: String = "",
 
     // Unique serial number of individual lens/unit
-    val serialNumber: String,
+    // Nullable for items where serial is not applicable.
+    val serialNumber: String?,
 
     // Manufacturer batch / lot
     val batchNumber: String = "",

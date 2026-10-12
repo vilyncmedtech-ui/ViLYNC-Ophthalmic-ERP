@@ -534,7 +534,12 @@ interface SalesDao {
             sale_items.power as power,
             CASE 
                 WHEN sale_lenses.serialNumber IS NOT NULL 
-                THEN COALESCE(products.serialPrefix, '') || sale_lenses.serialNumber 
+                THEN 
+                    CASE 
+                        WHEN products.serialPrefix IS NOT NULL AND products.serialPrefix != '' AND UPPER(sale_lenses.serialNumber) LIKE UPPER(products.serialPrefix || '%')
+                        THEN sale_lenses.serialNumber
+                        ELSE COALESCE(products.serialPrefix, '') || sale_lenses.serialNumber
+                    END
                 ELSE '' 
             END as serial, 
             1 as qty,

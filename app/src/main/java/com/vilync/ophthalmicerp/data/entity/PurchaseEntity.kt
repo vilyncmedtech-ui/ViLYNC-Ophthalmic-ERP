@@ -161,5 +161,40 @@ data class PurchaseEntity(
     val grandTotal: Double = 0.0,
 
     @ColumnInfo(defaultValue = "'POSTED'")
-    val status: String = "POSTED"
+    val status: String = "POSTED",
+
+    // =========================================================
+    // ITC ELIGIBILITY & REVERSAL (GST COMPLIANCE)
+    // =========================================================
+
+    @ColumnInfo(defaultValue = "'PENDING_REVIEW'")
+    val itcStatus: String = "PENDING_REVIEW",
+
+    @ColumnInfo(defaultValue = "0.0")
+    val eligibleCgst: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val eligibleSgst: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val eligibleIgst: Double = 0.0,
+
+    @ColumnInfo(defaultValue = "0.0")
+    val ineligibleCgst: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val ineligibleSgst: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val ineligibleIgst: Double = 0.0,
+
+    @ColumnInfo(defaultValue = "0.0")
+    val reversalCgst: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val reversalSgst: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val reversalIgst: Double = 0.0,
+
+    @ColumnInfo(defaultValue = "0.0")
+    val reclaimableCgst: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val reclaimableSgst: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val reclaimableIgst: Double = 0.0
 )

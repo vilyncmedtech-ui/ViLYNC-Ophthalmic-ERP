@@ -130,7 +130,7 @@ class SalesCreditNoteRepository(
                 stockMovementDao.insertMovement(
                     StockMovementEntity(
                         inventoryUnitId = unit.id,
-                        serialNumber = unit.serialNumber.trim(),
+                        serialNumber = unit.serialNumber?.trim().orEmpty(),
                         movementType = "SALE_EDIT_SOLD",
                         fromStatus = "IN_STOCK",
                         toStatus = "SOLD",
@@ -149,7 +149,7 @@ class SalesCreditNoteRepository(
                 stockMovementDao.insertMovement(
                     StockMovementEntity(
                         inventoryUnitId = unit.id,
-                        serialNumber = unit.serialNumber.trim(),
+                        serialNumber = unit.serialNumber?.trim().orEmpty(),
                         movementType = "SALE_EDIT_RETURN",
                         fromStatus = "SOLD",
                         toStatus = "IN_STOCK",
@@ -225,15 +225,15 @@ class SalesCreditNoteRepository(
             returnLenses.forEach { lens ->
                 require(lens.inventoryUnitId > 0L) { "Returned serial has an invalid Inventory Unit." }
                 require(!creditNoteDao.physicalReturnAlreadyExists(lens.inventoryUnitId)) {
-                    "Serial Number ${lens.serialNumber.trim()} has already been returned through another active Credit Note."
+                    "Serial Number ${lens.serialNumber?.trim().orEmpty()} has already been returned through another active Credit Note."
                 }
                 val unit = requireNotNull(db.inventoryDao().getById(lens.inventoryUnitId)) {
-                    "Inventory Unit for Serial Number ${lens.serialNumber.trim()} does not exist."
+                    "Inventory Unit for Serial Number ${lens.serialNumber?.trim().orEmpty()} does not exist."
                 }
                 require(unit.status.equals("SOLD", ignoreCase = true)) {
                     "Serial Number ${unit.serialNumber} cannot be returned because its current status is ${unit.status}."
                 }
-                require(unit.serialNumber.trim().equals(lens.serialNumber.trim(), ignoreCase = true)) {
+                require(unit.serialNumber?.trim().orEmpty().equals(lens.serialNumber?.trim().orEmpty(), ignoreCase = true)) {
                     "Serial traceability mismatch for Inventory Unit ${unit.id}."
                 }
             }
@@ -287,7 +287,7 @@ class SalesCreditNoteRepository(
                             lens.copy(
                                 id = 0L,
                                 creditNoteItemId = itemId,
-                                serialNumber = lens.serialNumber.trim(),
+                                serialNumber = lens.serialNumber?.trim().orEmpty(),
                                 power = lens.power.trim(),
                                 batchNumber = lens.batchNumber.trim(),
                                 expiryDate = lens.expiryDate.trim()
@@ -307,7 +307,7 @@ class SalesCreditNoteRepository(
                 db.stockMovementDao().insertMovement(
                     StockMovementEntity(
                         inventoryUnitId = unit.id,
-                        serialNumber = unit.serialNumber.trim(),
+                        serialNumber = unit.serialNumber?.trim().orEmpty(),
                         movementType = "SALES_RETURN",
                         fromStatus = "SOLD",
                         toStatus = "IN_STOCK",

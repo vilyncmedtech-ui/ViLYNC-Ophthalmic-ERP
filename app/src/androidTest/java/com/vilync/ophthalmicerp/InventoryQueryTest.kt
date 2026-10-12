@@ -22,7 +22,7 @@ class InventoryQueryTest {
         val units = dao.findBySerialSuffix("252279")
         Log.i("QUERY_FACTS", "Units found by suffix: ${units.size}")
         units.forEach { unit ->
-            val sn = unit.serialNumber
+            val sn = unit.serialNumber.orEmpty()
             Log.i("QUERY_FACTS", "FACT_VALUE: '$sn'")
             Log.i("QUERY_FACTS", "FACT_LENGTH: ${sn.length}")
             Log.i("QUERY_FACTS", "FACT_STARTS_WITH_LMDE: ${sn.startsWith("LMDE")}")
@@ -32,7 +32,7 @@ class InventoryQueryTest {
         val unitById = dao.getById(252279L)
         if (unitById != null) {
             Log.i("QUERY_FACTS", "Unit found by ID 252279")
-            val sn = unitById.serialNumber
+            val sn = unitById.serialNumber.orEmpty()
             Log.i("QUERY_FACTS", "FACT_VALUE_ID: '$sn'")
             Log.i("QUERY_FACTS", "FACT_LENGTH_ID: ${sn.length}")
             Log.i("QUERY_FACTS", "FACT_STARTS_WITH_LMDE_ID: ${sn.startsWith("LMDE")}")

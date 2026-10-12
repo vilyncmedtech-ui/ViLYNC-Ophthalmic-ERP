@@ -172,7 +172,7 @@ private fun TableHeaderRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().background(Color(0xFFF9FAFB)).horizontalScroll(scrollState).padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Checkbox column placeholder
@@ -214,7 +214,7 @@ private fun TableDataRow(
 
     Row(
         modifier = Modifier.fillMaxWidth().background(bgColor).horizontalScroll(scrollState).padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Checkbox placeholder
@@ -282,7 +282,7 @@ private fun TableFooter(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState).padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(modifier = Modifier.size(20.dp)) // Checkbox spacing
@@ -380,15 +380,16 @@ private fun TablePaginationBar(
 private fun getColumnWidth(columnId: String): androidx.compose.ui.unit.Dp {
     return when (columnId) {
         "qty" -> 60.dp
-        "date" -> 95.dp
-        "invoiceNo" -> 90.dp
-        "customer" -> 180.dp
+        "date" -> 100.dp
+        "invoiceNo" -> 150.dp
+        "customer" -> 150.dp
+        "customerGstin" -> 140.dp
         "cgst", "sgst", "igst" -> 85.dp
         "gst_percent" -> 75.dp
         "amount" -> 120.dp
         "status" -> 100.dp
-        "product" -> 160.dp
-        "power" -> 85.dp
+        "product" -> 130.dp
+        "power" -> 75.dp
         "serial" -> 130.dp
         else -> 120.dp
     }

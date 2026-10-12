@@ -3,11 +3,13 @@ package com.vilync.ophthalmicerp.feature.purchase.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.vilync.ophthalmicerp.data.repository.PurchaseRepository
+import com.vilync.ophthalmicerp.feature.product.data.ProductCategoryRepository
 import com.vilync.ophthalmicerp.feature.master.product.data.ProductMasterRepository
 
 class AddPurchaseItemViewModelFactory(
     private val productRepository: ProductMasterRepository,
-    private val purchaseRepository: PurchaseRepository
+    private val purchaseRepository: PurchaseRepository,
+    private val categoryRepository: ProductCategoryRepository
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
@@ -17,7 +19,8 @@ class AddPurchaseItemViewModelFactory(
         if (modelClass.isAssignableFrom(AddPurchaseItemViewModel::class.java)) {
             return AddPurchaseItemViewModel(
                 productRepository = productRepository,
-                purchaseRepository = purchaseRepository
+                purchaseRepository = purchaseRepository,
+                categoryRepository = categoryRepository
             ) as T
         }
 

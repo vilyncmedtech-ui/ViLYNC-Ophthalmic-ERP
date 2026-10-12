@@ -49,7 +49,8 @@ data class SaleLensEntity(
     val inventoryUnitId: Long,
 
     // Serial snapshot retained for invoice/report/search.
-    val serialNumber: String,
+    // Nullable for items where serial is not applicable.
+    val serialNumber: String?,
 
     // =========================================================
     // HISTORICAL COST & AUDIT SNAPSHOTS

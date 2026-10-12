@@ -12,7 +12,9 @@ enum class DocumentType(val defaultPrefix: String) {
     SAMPLE_ISSUE("VMSN"),
     PURCHASE_ORDER("VMPO"),
     OPENING_STOCK("VMOS"),
-    RECEIPT("RCPT")
+    RECEIPT("RCPT"),
+    PAYMENT("PAY"),
+    CONTRA("CON")
 }
 
 /**

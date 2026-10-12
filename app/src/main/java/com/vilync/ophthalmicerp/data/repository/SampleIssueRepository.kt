@@ -299,7 +299,7 @@ class SampleIssueRepository(
                     movementDao.insertMovement(
                         StockMovementEntity(
                             inventoryUnitId = item.inventoryUnitId,
-                            serialNumber = item.serialNumber.trim(),
+                            serialNumber = item.serialNumber?.trim().orEmpty(),
                             movementType = "RETURNED",
                             fromStatus = "SAMPLE",
                             toStatus = "IN_STOCK",

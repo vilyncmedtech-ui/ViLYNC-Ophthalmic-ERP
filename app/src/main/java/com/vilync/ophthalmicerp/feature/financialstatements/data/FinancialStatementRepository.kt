@@ -22,20 +22,45 @@ class FinancialStatementRepository(
         }
     }
 
+    private val drTypes = setOf("CUSTOMER_RECEIPT", "OPENING_BALANCE", "CONTRA_IN", "CAPITAL_IN", "LOAN_IN", "EXPENSE_IN")
+    private val crTypes = setOf("SUPPLIER_PAYMENT", "CONTRA_OUT", "CAPITAL_OUT", "LOAN_OUT", "EXPENSE_OUT", "GENERAL_EXPENSE")
+
     suspend fun getTrialBalanceData(startDate: String, endDate: String): List<TrialBalanceRow> {
         val dbStart = toDbDate(startDate)
         val dbEnd = toDbDate(endDate)
         val results = mutableListOf<TrialBalanceRow>()
 
-        // 1. Cash & Bank Accounts
+        // 1. General Ledger Accounts (Cash, Bank, Expense, Capital, Liability)
         val accounts = database.accountDao().getAllActiveAccounts().first()
         accounts.forEach { acc ->
             val openingBalance = (database.financialTransactionDao().getAccountOpeningBalance(acc.id, dbStart) ?: 0.0) + acc.initialBalance
-            val periodTxs = database.financialTransactionDao().getAccountTransactionsForPeriod(acc.id, dbStart, dbEnd)
-            val pDr = periodTxs.filter { it.type == "CUSTOMER_RECEIPT" || it.type == "OPENING_BALANCE" }.sumOf { it.amount }
-            val pCr = periodTxs.filter { it.type == "SUPPLIER_PAYMENT" }.sumOf { it.amount }
+            val periodRows = database.financialTransactionDao().getAccountTransactionRowsForPeriod(acc.id, dbStart, dbEnd)
+            
+            val pDr = periodRows.filter { it.transaction.type in drTypes }.sumOf { it.transaction.amount }
+            val pCr = periodRows.filter { it.transaction.type in crTypes }.sumOf { it.transaction.amount }
+            
             val closing = openingBalance + pDr - pCr
-            results.add(TrialBalanceRow("ACC_${acc.id}", acc.name, if (acc.type == "CASH") FinancialAccountGroup.CASH_IN_HAND else FinancialAccountGroup.BANK_ACCOUNTS, openingDebit = if (openingBalance > 0) openingBalance else 0.0, openingCredit = if (openingBalance < 0) -openingBalance else 0.0, periodDebit = pDr, periodCredit = pCr, closingDebit = if (closing > 0) closing else 0.0, closingCredit = if (closing < 0) -closing else 0.0))
+            
+            val group = when (acc.type) {
+                "CASH" -> FinancialAccountGroup.CASH_IN_HAND
+                "BANK" -> FinancialAccountGroup.BANK_ACCOUNTS
+                "EXPENSE" -> FinancialAccountGroup.INDIRECT_EXPENSES
+                "CAPITAL" -> FinancialAccountGroup.CAPITAL_ACCOUNT
+                "LIABILITY" -> FinancialAccountGroup.LOANS_LIABILITY
+                else -> FinancialAccountGroup.INDIRECT_EXPENSES
+            }
+            
+            results.add(TrialBalanceRow(
+                "ACC_${acc.id}", 
+                acc.name, 
+                group, 
+                openingDebit = if (openingBalance > 0) openingBalance else 0.0, 
+                openingCredit = if (openingBalance < 0) -openingBalance else 0.0, 
+                periodDebit = pDr, 
+                periodCredit = pCr, 
+                closingDebit = if (closing > 0) closing else 0.0, 
+                closingCredit = if (closing < 0) -closing else 0.0
+            ))
         }
 
         // 2. Parties (Sundry Debtors & Creditors)

@@ -23,62 +23,62 @@ interface InventoryStockDao {
     @Query(
         """
         WITH power_map AS (
-            SELECT productId, power FROM purchase_items
-            UNION SELECT productId, power FROM opening_stock_items
-            UNION SELECT productId, power FROM sale_items
-            UNION SELECT productId, power FROM sales_credit_note_items
-            UNION SELECT productId, power FROM challan_items
-            UNION SELECT productId, power FROM inventory_units
+            SELECT productId, TRIM(power) as power FROM purchase_items
+            UNION SELECT productId, TRIM(power) as power FROM opening_stock_items
+            UNION SELECT productId, TRIM(power) as power FROM sale_items
+            UNION SELECT productId, TRIM(power) as power FROM sales_credit_note_items
+            UNION SELECT productId, TRIM(power) as power FROM challan_items
+            UNION SELECT productId, TRIM(power) as power FROM inventory_units
         ),
         agg_purchase AS (
-            SELECT pi.productId, pi.power, SUM(pi.quantity) as qty 
+            SELECT pi.productId, TRIM(pi.power) as power, SUM(pi.quantity) as qty 
             FROM purchase_items pi
             INNER JOIN purchases p ON p.id = pi.purchaseId
-            WHERE p.status = 'POSTED'
-            GROUP BY pi.productId, pi.power
+            WHERE UPPER(TRIM(p.status)) = 'POSTED'
+            GROUP BY pi.productId, TRIM(pi.power)
         ),
         agg_opening AS (
-            SELECT osi.productId, osi.power, SUM(osi.quantity) as qty 
+            SELECT osi.productId, TRIM(osi.power) as power, SUM(osi.quantity) as qty 
             FROM opening_stock_items osi
             INNER JOIN opening_stocks os ON os.id = osi.openingStockId
-            WHERE os.status = 'POSTED'
-            GROUP BY osi.productId, osi.power
+            WHERE UPPER(TRIM(os.status)) = 'POSTED'
+            GROUP BY osi.productId, TRIM(osi.power)
         ),
         agg_purc_return AS (
-            SELECT pi.productId, pi.power, SUM(pri.quantity) as qty
+            SELECT pi.productId, TRIM(pi.power) as power, SUM(pri.quantity) as qty
             FROM purchase_return_items pri
             INNER JOIN purchase_items pi ON pi.id = pri.originalPurchaseItemId
             INNER JOIN purchase_returns pr ON pr.id = pri.purchaseReturnId
-            WHERE pr.status = 'POSTED'
-            GROUP BY pi.productId, pi.power
+            WHERE UPPER(TRIM(pr.status)) = 'POSTED'
+            GROUP BY pi.productId, TRIM(pi.power)
         ),
         agg_sales AS (
-            SELECT si.productId, si.power, SUM(si.quantity) as qty
+            SELECT si.productId, TRIM(si.power) as power, SUM(si.quantity) as qty
             FROM sale_items si
             INNER JOIN sales s ON s.id = si.saleId
-            WHERE s.status = 'POSTED'
-            GROUP BY si.productId, si.power
+            WHERE UPPER(TRIM(s.status)) = 'POSTED'
+            GROUP BY si.productId, TRIM(si.power)
         ),
         agg_sales_return AS (
-            SELECT scni.productId, scni.power, SUM(scni.quantity) as qty
+            SELECT scni.productId, TRIM(scni.power) as power, SUM(scni.quantity) as qty
             FROM sales_credit_note_items scni
             INNER JOIN sales_credit_notes scn ON scn.id = scni.creditNoteId
-            WHERE scn.status = 'POSTED'
-            GROUP BY scni.productId, scni.power
+            WHERE UPPER(TRIM(scn.status)) = 'POSTED'
+            GROUP BY scni.productId, TRIM(scni.power)
         ),
         agg_other_out AS (
             -- ON_CHALLAN and SAMPLE are considered 'Out' from warehouse but not Sold.
-            SELECT productId, power, COUNT(*) as qty
+            SELECT productId, TRIM(power) as power, COUNT(*) as qty
             FROM inventory_units
             WHERE status IN ('ON_CHALLAN', 'SAMPLE')
-            GROUP BY productId, power
+            GROUP BY productId, TRIM(power)
         ),
         agg_phys_avail AS (
             -- The ultimate proof for Serial items.
-            SELECT productId, power, COUNT(*) as qty
+            SELECT productId, TRIM(power) as power, COUNT(*) as qty
             FROM inventory_units
             WHERE status = 'IN_STOCK'
-            GROUP BY productId, power
+            GROUP BY productId, TRIM(power)
         )
         SELECT
             p.id AS productId,
@@ -120,62 +120,62 @@ interface InventoryStockDao {
     @Query(
         """
         WITH power_map AS (
-            SELECT productId, power FROM purchase_items
-            UNION SELECT productId, power FROM opening_stock_items
-            UNION SELECT productId, power FROM sale_items
-            UNION SELECT productId, power FROM sales_credit_note_items
-            UNION SELECT productId, power FROM challan_items
-            UNION SELECT productId, power FROM inventory_units
+            SELECT productId, TRIM(power) as power FROM purchase_items
+            UNION SELECT productId, TRIM(power) as power FROM opening_stock_items
+            UNION SELECT productId, TRIM(power) as power FROM sale_items
+            UNION SELECT productId, TRIM(power) as power FROM sales_credit_note_items
+            UNION SELECT productId, TRIM(power) as power FROM challan_items
+            UNION SELECT productId, TRIM(power) as power FROM inventory_units
         ),
         agg_purchase AS (
-            SELECT pi.productId, pi.power, SUM(pi.quantity) as qty 
+            SELECT pi.productId, TRIM(pi.power) as power, SUM(pi.quantity) as qty 
             FROM purchase_items pi
             INNER JOIN purchases p ON p.id = pi.purchaseId
-            WHERE p.status = 'POSTED'
-            GROUP BY pi.productId, pi.power
+            WHERE UPPER(TRIM(p.status)) = 'POSTED'
+            GROUP BY pi.productId, TRIM(pi.power)
         ),
         agg_opening AS (
-            SELECT osi.productId, osi.power, SUM(osi.quantity) as qty 
+            SELECT osi.productId, TRIM(osi.power) as power, SUM(osi.quantity) as qty 
             FROM opening_stock_items osi
             INNER JOIN opening_stocks os ON os.id = osi.openingStockId
-            WHERE os.status = 'POSTED'
-            GROUP BY osi.productId, osi.power
+            WHERE UPPER(TRIM(os.status)) = 'POSTED'
+            GROUP BY osi.productId, TRIM(osi.power)
         ),
         agg_purc_return AS (
-            SELECT pi.productId, pi.power, SUM(pri.quantity) as qty
+            SELECT pi.productId, TRIM(pi.power) as power, SUM(pri.quantity) as qty
             FROM purchase_return_items pri
             INNER JOIN purchase_items pi ON pi.id = pri.originalPurchaseItemId
             INNER JOIN purchase_returns pr ON pr.id = pri.purchaseReturnId
-            WHERE pr.status = 'POSTED'
-            GROUP BY pi.productId, pi.power
+            WHERE UPPER(TRIM(pr.status)) = 'POSTED'
+            GROUP BY pi.productId, TRIM(pi.power)
         ),
         agg_sales AS (
-            SELECT si.productId, si.power, SUM(si.quantity) as qty
+            SELECT si.productId, TRIM(si.power) as power, SUM(si.quantity) as qty
             FROM sale_items si
             INNER JOIN sales s ON s.id = si.saleId
-            WHERE s.status = 'POSTED'
-            GROUP BY si.productId, si.power
+            WHERE UPPER(TRIM(s.status)) = 'POSTED'
+            GROUP BY si.productId, TRIM(si.power)
         ),
         agg_sales_return AS (
-            SELECT scni.productId, scni.power, SUM(scni.quantity) as qty
+            SELECT scni.productId, TRIM(scni.power) as power, SUM(scni.quantity) as qty
             FROM sales_credit_note_items scni
             INNER JOIN sales_credit_notes scn ON scn.id = scni.creditNoteId
-            WHERE scn.status = 'POSTED'
-            GROUP BY scni.productId, scni.power
+            WHERE UPPER(TRIM(scn.status)) = 'POSTED'
+            GROUP BY scni.productId, TRIM(scni.power)
         ),
         agg_other_out AS (
             -- ON_CHALLAN and SAMPLE are considered 'Out' from warehouse but not Sold.
-            SELECT productId, power, COUNT(*) as qty
+            SELECT productId, TRIM(power) as power, COUNT(*) as qty
             FROM inventory_units
             WHERE status IN ('ON_CHALLAN', 'SAMPLE')
-            GROUP BY productId, power
+            GROUP BY productId, TRIM(power)
         ),
         agg_phys_avail AS (
             -- The ultimate proof for Serial items.
-            SELECT productId, power, COUNT(*) as qty
+            SELECT productId, TRIM(power) as power, COUNT(*) as qty
             FROM inventory_units
             WHERE status = 'IN_STOCK'
-            GROUP BY productId, power
+            GROUP BY productId, TRIM(power)
         )
         SELECT SUM(
             CAST(
@@ -207,10 +207,10 @@ interface InventoryStockDao {
      */
     @Query(
         """
-        SELECT productId, power, COUNT(*) as quantity
+        SELECT productId, TRIM(power) as power, COUNT(*) as quantity
         FROM inventory_units
         WHERE status = 'IN_STOCK'
-        GROUP BY productId, power
+        GROUP BY productId, TRIM(power)
         """
     )
     suspend fun getInStockSerialCounts(): List<ProductPowerStock>
@@ -220,11 +220,11 @@ interface InventoryStockDao {
      */
     @Query(
         """
-        SELECT pi.productId, pi.power, SUM(pi.quantity) as quantity
+        SELECT pi.productId, TRIM(pi.power) as power, SUM(pi.quantity) as quantity
         FROM purchase_items pi
         INNER JOIN products prod ON prod.id = pi.productId
         WHERE prod.trackingType != 'SERIAL'
-        GROUP BY pi.productId, pi.power
+        GROUP BY pi.productId, TRIM(pi.power)
         """
     )
     suspend fun getPurchaseQuantityStock(): List<ProductPowerStock>
@@ -234,13 +234,13 @@ interface InventoryStockDao {
      */
     @Query(
         """
-        SELECT pi.productId, pi.power, SUM(pri.quantity) as quantity
+        SELECT pi.productId, TRIM(pi.power) as power, SUM(pri.quantity) as quantity
         FROM purchase_return_items pri
         INNER JOIN purchase_returns pr ON pr.id = pri.purchaseReturnId
         INNER JOIN purchase_items pi ON pi.id = pri.originalPurchaseItemId
         INNER JOIN products prod ON prod.id = pi.productId
-        WHERE pr.status = 'POSTED' AND prod.trackingType != 'SERIAL'
-        GROUP BY pi.productId, pi.power
+        WHERE UPPER(TRIM(pr.status)) = 'POSTED' AND prod.trackingType != 'SERIAL'
+        GROUP BY pi.productId, TRIM(pi.power)
         """
     )
     suspend fun getPurchaseReturnQuantityStock(): List<ProductPowerStock>
@@ -250,12 +250,12 @@ interface InventoryStockDao {
      */
     @Query(
         """
-        SELECT si.productId, si.power, SUM(si.quantity) as quantity
+        SELECT si.productId, TRIM(si.power) as power, SUM(si.quantity) as quantity
         FROM sale_items si
         INNER JOIN sales s ON s.id = si.saleId
         INNER JOIN products prod ON prod.id = si.productId
-        WHERE s.status = 'POSTED' AND prod.trackingType != 'SERIAL'
-        GROUP BY si.productId, si.power
+        WHERE UPPER(TRIM(s.status)) = 'POSTED' AND prod.trackingType != 'SERIAL'
+        GROUP BY si.productId, TRIM(si.power)
         """
     )
     suspend fun getSaleQuantityStock(): List<ProductPowerStock>
@@ -265,27 +265,27 @@ interface InventoryStockDao {
      */
     @Query(
         """
-        SELECT scni.productId, scni.power, SUM(scni.quantity) as quantity
+        SELECT scni.productId, TRIM(scni.power) as power, SUM(scni.quantity) as quantity
         FROM sales_credit_note_items scni
         INNER JOIN sales_credit_notes scn ON scn.id = scni.creditNoteId
         INNER JOIN products prod ON prod.id = scni.productId
-        WHERE scn.status = 'POSTED' AND prod.trackingType != 'SERIAL'
-        GROUP BY scni.productId, scni.power
+        WHERE UPPER(TRIM(scn.status)) = 'POSTED' AND prod.trackingType != 'SERIAL'
+        GROUP BY scni.productId, TRIM(scni.power)
         """
     )
     suspend fun getSalesReturnQuantityStock(): List<ProductPowerStock>
 
     /**
-     * Total quantity entered as Opening Stock (Non-Serial items).
+     * Total quantity returned entered as Opening Stock (Non-Serial items).
      */
     @Query(
         """
-        SELECT osi.productId, osi.power, SUM(osi.quantity) as quantity
+        SELECT osi.productId, TRIM(osi.power) as power, SUM(osi.quantity) as quantity
         FROM opening_stock_items osi
         INNER JOIN opening_stocks os ON os.id = osi.openingStockId
         INNER JOIN products prod ON prod.id = osi.productId
-        WHERE os.status = 'POSTED' AND prod.trackingType != 'SERIAL'
-        GROUP BY osi.productId, osi.power
+        WHERE UPPER(TRIM(os.status)) = 'POSTED' AND prod.trackingType != 'SERIAL'
+        GROUP BY osi.productId, TRIM(osi.power)
         """
     )
     suspend fun getOpeningStockQuantityStock(): List<ProductPowerStock>

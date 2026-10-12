@@ -20,11 +20,18 @@ import com.vilync.ophthalmicerp.master.party.data.PartyEntity
             parentColumns = ["id"],
             childColumns = ["partyId"],
             onDelete = ForeignKey.RESTRICT
+        ),
+        ForeignKey(
+            entity = AccountEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["targetAccountId"],
+            onDelete = ForeignKey.RESTRICT
         )
     ],
     indices = [
         Index(value = ["accountId"]),
         Index(value = ["partyId"]),
+        Index(value = ["targetAccountId"]),
         Index(value = ["transactionDate"]),
         Index(value = ["type"]),
         Index(value = ["status"]),
@@ -40,7 +47,8 @@ data class FinancialTransactionEntity(
 
     val amount: Double,
 
-    // CUSTOMER_RECEIPT, SUPPLIER_PAYMENT, OPENING_BALANCE, PAYMENT_ADJUSTMENT
+    // CUSTOMER_RECEIPT, SUPPLIER_PAYMENT, OPENING_BALANCE, PAYMENT_ADJUSTMENT,
+    // GENERAL_EXPENSE, CAPITAL_CONTRIBUTION, LOAN_RECEIVED, CONTRA_IN, CONTRA_OUT
     val type: String,
 
     // Business document number (e.g., RCPT/26-27//0001)
@@ -49,8 +57,11 @@ data class FinancialTransactionEntity(
     // Internal account (Cash/Bank)
     val accountId: Long,
 
-    // External entity (Customer/Supplier)
-    val partyId: Long,
+    // External entity (Customer/Supplier) - Optional for internal transactions
+    val partyId: Long? = null,
+
+    // For internal/account-to-account transactions (Transfer, Expense, Capital, Loan)
+    val targetAccountId: Long? = null,
 
     // Reference like Cheque No, UTR, etc.
     val referenceNumber: String = "",

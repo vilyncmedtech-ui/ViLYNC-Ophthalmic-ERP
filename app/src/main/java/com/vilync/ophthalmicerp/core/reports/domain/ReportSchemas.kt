@@ -12,20 +12,20 @@ object ReportSchemas {
         subtitle = "Detailed analysis of sales documents",
         icon = "₹",
         columns = listOf(
-            ReportColumn(id = "invoiceNo", displayName = "Invoice No.", weight = 1.2f),
-            ReportColumn(id = "date", displayName = "Date", weight = 1.0f),
-            ReportColumn(id = "customer", displayName = "Customer", weight = 2.5f),
+            ReportColumn(id = "invoiceNo", displayName = "Invoice No.", weight = 2.2f),
+            ReportColumn(id = "date", displayName = "Date", weight = 1.2f),
+            ReportColumn(id = "customer", displayName = "Customer", weight = 1.8f),
             ReportColumn(id = "customerGstin", displayName = "Party GST No", weight = 1.8f),
-            ReportColumn(id = "product", displayName = "Product", weight = 2.5f),
+            ReportColumn(id = "product", displayName = "Product", weight = 1.4f),
             ReportColumn(id = "power", displayName = "Power", weight = 0.8f),
-            ReportColumn(id = "serial", displayName = "Serial No", weight = 1.5f),
-            ReportColumn(id = "qty", displayName = "Qty", weight = 0.6f, type = ColumnType.NUMBER),
-            ReportColumn(id = "gst_percent", displayName = "GST %", weight = 0.8f),
-            ReportColumn(id = "cgst", displayName = "CGST", weight = 1.0f, type = ColumnType.CURRENCY),
-            ReportColumn(id = "sgst", displayName = "SGST", weight = 1.0f, type = ColumnType.CURRENCY),
-            ReportColumn(id = "igst", displayName = "IGST", weight = 1.0f, type = ColumnType.CURRENCY),
-            ReportColumn(id = "amount", displayName = "Net Amount", weight = 1.3f, type = ColumnType.CURRENCY),
-            ReportColumn(id = "status", displayName = "Status", weight = 1.0f, type = ColumnType.STATUS)
+            ReportColumn(id = "serial", displayName = "Serial No", weight = 1.4f),
+            ReportColumn(id = "qty", displayName = "Qty", weight = 0.5f, type = ColumnType.NUMBER),
+            ReportColumn(id = "gst_percent", displayName = "GST %", weight = 0.7f),
+            ReportColumn(id = "cgst", displayName = "CGST", weight = 0.9f, type = ColumnType.CURRENCY),
+            ReportColumn(id = "sgst", displayName = "SGST", weight = 0.9f, type = ColumnType.CURRENCY),
+            ReportColumn(id = "igst", displayName = "IGST", weight = 0.9f, type = ColumnType.CURRENCY),
+            ReportColumn(id = "amount", displayName = "Net Amount", weight = 1.2f, type = ColumnType.CURRENCY),
+            ReportColumn(id = "status", displayName = "Status", weight = 0.9f, type = ColumnType.STATUS)
         ),
         filters = listOf(
             // PERIOD

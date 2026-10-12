@@ -50,7 +50,8 @@ class GstReportingRepository(
                 sgstAmount = money(it.sgstAmount),
                 igstAmount = money(it.igstAmount),
                 totalAmount = money(it.totalAmount),
-                status = it.status
+                status = it.status,
+                gstSupplyType = it.gstSupplyType
             )
         }
 
@@ -65,7 +66,21 @@ class GstReportingRepository(
                 cgstAmount = money(it.cgstAmount),
                 sgstAmount = money(it.sgstAmount),
                 igstAmount = money(it.igstAmount),
-                totalAmount = money(it.grandTotal)
+                totalAmount = money(it.grandTotal),
+                status = it.status,
+                itcStatus = it.itcStatus,
+                eligibleCgst = money(it.eligibleCgst),
+                eligibleSgst = money(it.eligibleSgst),
+                eligibleIgst = money(it.eligibleIgst),
+                ineligibleCgst = money(it.ineligibleCgst),
+                ineligibleSgst = money(it.ineligibleSgst),
+                ineligibleIgst = money(it.ineligibleIgst),
+                reversalCgst = money(it.reversalCgst),
+                reversalSgst = money(it.reversalSgst),
+                reversalIgst = money(it.reversalIgst),
+                reclaimableCgst = money(it.reclaimableCgst),
+                reclaimableSgst = money(it.reclaimableSgst),
+                reclaimableIgst = money(it.reclaimableIgst)
             )
         }
 
@@ -163,7 +178,7 @@ class GstReportingRepository(
             if (parts.size != 3) return false
             val normalized = "${parts[2]}-${parts[1]}-${parts[0]}"
             return normalized >= start && normalized <= end
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             return false
         }
     }

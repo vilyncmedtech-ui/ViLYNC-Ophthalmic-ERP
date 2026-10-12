@@ -46,7 +46,7 @@ data class SalesCreditNoteLensEntity(
 
     val inventoryUnitId: Long,
 
-    val serialNumber: String,
+    val serialNumber: String?,
 
     val power: String = "",
 

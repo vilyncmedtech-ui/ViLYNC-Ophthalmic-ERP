@@ -28,6 +28,8 @@ import com.vilync.ophthalmicerp.data.dao.InventoryThresholdDao
 import com.vilync.ophthalmicerp.data.entity.InventoryThresholdEntity
 import com.vilync.ophthalmicerp.data.dao.DocumentNumberingDao
 import com.vilync.ophthalmicerp.data.entity.DocumentNumberingEntity
+import com.vilync.ophthalmicerp.data.entity.ProductCategoryEntity
+import com.vilync.ophthalmicerp.data.dao.ProductCategoryDao
 import com.vilync.ophthalmicerp.data.entity.AuditTrailEntity
 import com.vilync.ophthalmicerp.data.entity.ChallanEntity
 import com.vilync.ophthalmicerp.data.entity.ChallanItemEntity
@@ -104,9 +106,10 @@ import com.vilync.ophthalmicerp.feature.designer.data.entity.TemplateVersionEnti
         TemplateVersionEntity::class,
         TemplateAssignmentEntity::class,
         TemplateAssetEntity::class,
-        InventoryThresholdEntity::class
+        InventoryThresholdEntity::class,
+        ProductCategoryEntity::class
     ],
-    version = 34,
+    version = 39,
     exportSchema = false
 )
 @TypeConverters(DesignerTypeConverters::class)
@@ -118,6 +121,8 @@ abstract class AppDatabase : RoomDatabase() {
     // =========================================================
 
     abstract fun productDao(): ProductDao
+
+    abstract fun productCategoryDao(): ProductCategoryDao
 
 
     // =========================================================
@@ -2536,6 +2541,432 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                 }
             }
+            // =====================================================
+        // MIGRATION 34 -> 35
+        // =====================================================
+        //
+        // Introduces dynamic product categories.
+        // =====================================================
+
+        val MIGRATION_34_35 =
+            object : Migration(34, 35) {
+                override fun migrate(database: SupportSQLiteDatabase) {
+                    // 1. Dynamic product categories
+                    database.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS product_categories (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            name TEXT NOT NULL,
+                            isActive INTEGER NOT NULL DEFAULT 1
+                        )
+                        """.trimIndent()
+                    )
+                    database.execSQL(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS index_product_categories_name ON product_categories(name)"
+                    )
+
+                    // 2. Make serialNumber nullable in inventory_units
+                    database.execSQL("ALTER TABLE inventory_units RENAME TO inventory_units_old")
+                    database.execSQL("""
+                        CREATE TABLE inventory_units (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            productId INTEGER NOT NULL,
+                            power TEXT NOT NULL DEFAULT '',
+                            serialNumber TEXT,
+                            batchNumber TEXT NOT NULL DEFAULT '',
+                            expiryDate TEXT NOT NULL DEFAULT '',
+                            receivedDate TEXT NOT NULL DEFAULT '',
+                            supplierName TEXT NOT NULL DEFAULT '',
+                            purchaseInvoiceNumber TEXT NOT NULL DEFAULT '',
+                            purchaseId INTEGER,
+                            purchaseItemId INTEGER,
+                            status TEXT NOT NULL DEFAULT 'IN_STOCK'
+                        )
+                    """.trimIndent())
+                    database.execSQL("INSERT INTO inventory_units (id, productId, power, serialNumber, batchNumber, expiryDate, receivedDate, supplierName, purchaseInvoiceNumber, purchaseId, purchaseItemId, status) SELECT id, productId, power, serialNumber, batchNumber, expiryDate, receivedDate, supplierName, purchaseInvoiceNumber, purchaseId, purchaseItemId, status FROM inventory_units_old")
+                    database.execSQL("DROP TABLE inventory_units_old")
+                    database.execSQL("CREATE UNIQUE INDEX index_inventory_units_serialNumber ON inventory_units(serialNumber)")
+                    database.execSQL("CREATE INDEX index_inventory_units_productId ON inventory_units(productId)")
+                    database.execSQL("CREATE INDEX index_inventory_units_status ON inventory_units(status)")
+
+                    // 3. Make serialNumber nullable in purchase_lenses
+                    database.execSQL("ALTER TABLE purchase_lenses RENAME TO purchase_lenses_old")
+                    database.execSQL("""
+                        CREATE TABLE purchase_lenses (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            purchaseItemId INTEGER NOT NULL,
+                            serialNumber TEXT,
+                            expiryDate TEXT NOT NULL,
+                            FOREIGN KEY(purchaseItemId) REFERENCES purchase_items(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                        )
+                    """.trimIndent())
+                    database.execSQL("INSERT INTO purchase_lenses (id, purchaseItemId, serialNumber, expiryDate) SELECT id, purchaseItemId, serialNumber, expiryDate FROM purchase_lenses_old")
+                    database.execSQL("DROP TABLE purchase_lenses_old")
+                    database.execSQL("CREATE UNIQUE INDEX index_purchase_lenses_serialNumber ON purchase_lenses(serialNumber)")
+                    database.execSQL("CREATE INDEX index_purchase_lenses_purchaseItemId ON purchase_lenses(purchaseItemId)")
+                    database.execSQL("CREATE INDEX index_purchase_lenses_expiryDate ON purchase_lenses(expiryDate)")
+
+                    // 4. Make serialNumber nullable in sale_lenses
+                    database.execSQL("ALTER TABLE sale_lenses RENAME TO sale_lenses_old")
+                    database.execSQL("""
+                        CREATE TABLE sale_lenses (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            saleItemId INTEGER NOT NULL,
+                            inventoryUnitId INTEGER NOT NULL,
+                            serialNumber TEXT,
+                            purchasePriceSnapshot REAL NOT NULL DEFAULT 0.0,
+                            purchaseGstAmountSnapshot REAL NOT NULL DEFAULT 0.0,
+                            purchaseInvoiceId INTEGER,
+                            purchaseInvoiceNumber TEXT NOT NULL DEFAULT '',
+                            purchaseItemId INTEGER,
+                            purchaseDate TEXT NOT NULL DEFAULT '',
+                            costResolutionSource TEXT NOT NULL DEFAULT 'UNKNOWN',
+                            power TEXT NOT NULL DEFAULT '',
+                            batchNumber TEXT NOT NULL DEFAULT '',
+                            expiryDate TEXT NOT NULL DEFAULT '',
+                            sourceChallanItemId INTEGER,
+                            sourceSampleIssueItemId INTEGER,
+                            FOREIGN KEY(saleItemId) REFERENCES sale_items(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(inventoryUnitId) REFERENCES inventory_units(id) ON UPDATE NO ACTION ON DELETE NO ACTION
+                        )
+                    """.trimIndent())
+                    database.execSQL("INSERT INTO sale_lenses (id, saleItemId, inventoryUnitId, serialNumber, purchasePriceSnapshot, purchaseGstAmountSnapshot, purchaseInvoiceId, purchaseInvoiceNumber, purchaseItemId, purchaseDate, costResolutionSource, power, batchNumber, expiryDate, sourceChallanItemId, sourceSampleIssueItemId) SELECT id, saleItemId, inventoryUnitId, serialNumber, purchasePriceSnapshot, purchaseGstAmountSnapshot, purchaseInvoiceId, purchaseInvoiceNumber, purchaseItemId, purchaseDate, costResolutionSource, power, batchNumber, expiryDate, sourceChallanItemId, sourceSampleIssueItemId FROM sale_lenses_old")
+                    database.execSQL("DROP TABLE sale_lenses_old")
+                    database.execSQL("CREATE INDEX index_sale_lenses_saleItemId ON sale_lenses(saleItemId)")
+                    database.execSQL("CREATE INDEX index_sale_lenses_inventoryUnitId ON sale_lenses(inventoryUnitId)")
+                    database.execSQL("CREATE INDEX index_sale_lenses_serialNumber ON sale_lenses(serialNumber)")
+
+                    // 5. Make serialNumber nullable in challan_items
+                    database.execSQL("ALTER TABLE challan_items RENAME TO challan_items_old")
+                    database.execSQL("""
+                        CREATE TABLE challan_items (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            challanId INTEGER NOT NULL,
+                            inventoryUnitId INTEGER NOT NULL,
+                            productId INTEGER NOT NULL,
+                            productName TEXT NOT NULL,
+                            serialNumber TEXT,
+                            power TEXT NOT NULL DEFAULT '',
+                            batchNumber TEXT NOT NULL DEFAULT '',
+                            expiryDate TEXT NOT NULL DEFAULT '',
+                            rate REAL NOT NULL DEFAULT 0.0,
+                            gstPercent REAL NOT NULL DEFAULT 0.0,
+                            settlementStatus TEXT NOT NULL DEFAULT 'PENDING',
+                            saleId INTEGER,
+                            settledAt INTEGER,
+                            createdAt INTEGER NOT NULL,
+                            updatedAt INTEGER NOT NULL,
+                            FOREIGN KEY(challanId) REFERENCES challans(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(inventoryUnitId) REFERENCES inventory_units(id) ON UPDATE NO ACTION ON DELETE NO ACTION,
+                            FOREIGN KEY(productId) REFERENCES products(id) ON UPDATE NO ACTION ON DELETE NO ACTION
+                        )
+                    """.trimIndent())
+                    database.execSQL("INSERT INTO challan_items (id, challanId, inventoryUnitId, productId, productName, serialNumber, power, batchNumber, expiryDate, rate, gstPercent, settlementStatus, saleId, settledAt, createdAt, updatedAt) SELECT id, challanId, inventoryUnitId, productId, productName, serialNumber, power, batchNumber, expiryDate, rate, gstPercent, settlementStatus, saleId, settledAt, createdAt, updatedAt FROM challan_items_old")
+                    database.execSQL("DROP TABLE challan_items_old")
+                    database.execSQL("CREATE INDEX index_challan_items_challanId ON challan_items(challanId)")
+                    database.execSQL("CREATE UNIQUE INDEX index_challan_items_inventoryUnitId ON challan_items(inventoryUnitId)")
+                    database.execSQL("CREATE INDEX index_challan_items_productId ON challan_items(productId)")
+                    database.execSQL("CREATE INDEX index_challan_items_serialNumber ON challan_items(serialNumber)")
+                    database.execSQL("CREATE INDEX index_challan_items_settlementStatus ON challan_items(settlementStatus)")
+                    database.execSQL("CREATE INDEX index_challan_items_saleId ON challan_items(saleId)")
+
+                    // 6. Make serialNumber nullable in stock_movements
+                    database.execSQL("ALTER TABLE stock_movements RENAME TO stock_movements_old")
+                    database.execSQL("""
+                        CREATE TABLE stock_movements (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            inventoryUnitId INTEGER NOT NULL,
+                            serialNumber TEXT,
+                            movementType TEXT NOT NULL,
+                            fromStatus TEXT NOT NULL DEFAULT '',
+                            toStatus TEXT NOT NULL,
+                            partyName TEXT NOT NULL DEFAULT '',
+                            referenceNumber TEXT NOT NULL DEFAULT '',
+                            movementDate TEXT NOT NULL,
+                            remarks TEXT NOT NULL DEFAULT ''
+                        )
+                    """.trimIndent())
+                    database.execSQL("INSERT INTO stock_movements (id, inventoryUnitId, serialNumber, movementType, fromStatus, toStatus, partyName, referenceNumber, movementDate, remarks) SELECT id, inventoryUnitId, serialNumber, movementType, fromStatus, toStatus, partyName, referenceNumber, movementDate, remarks FROM stock_movements_old")
+                    database.execSQL("DROP TABLE stock_movements_old")
+                    database.execSQL("CREATE INDEX index_stock_movements_inventoryUnitId ON stock_movements(inventoryUnitId)")
+                    database.execSQL("CREATE INDEX index_stock_movements_serialNumber ON stock_movements(serialNumber)")
+                    database.execSQL("CREATE INDEX index_stock_movements_movementType ON stock_movements(movementType)")
+
+                    // 7. Make serialNumber nullable in sample_issue_items
+                    database.execSQL("ALTER TABLE sample_issue_items RENAME TO sample_issue_items_old")
+                    database.execSQL("""
+                        CREATE TABLE sample_issue_items (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            sampleIssueId INTEGER NOT NULL,
+                            inventoryUnitId INTEGER NOT NULL,
+                            productId INTEGER NOT NULL,
+                            productName TEXT NOT NULL,
+                            power TEXT NOT NULL DEFAULT '',
+                            serialNumber TEXT,
+                            batchNumber TEXT NOT NULL DEFAULT '',
+                            expiryDate TEXT NOT NULL DEFAULT '',
+                            referenceRate REAL NOT NULL DEFAULT 0.0,
+                            settlementStatus TEXT NOT NULL DEFAULT 'ISSUED',
+                            returnedAt INTEGER,
+                            consumedAt INTEGER,
+                            createdAt INTEGER NOT NULL,
+                            updatedAt INTEGER NOT NULL,
+                            FOREIGN KEY(sampleIssueId) REFERENCES sample_issues(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(inventoryUnitId) REFERENCES inventory_units(id) ON UPDATE NO ACTION ON DELETE NO ACTION
+                        )
+                    """.trimIndent())
+                    database.execSQL("INSERT INTO sample_issue_items (id, sampleIssueId, inventoryUnitId, productId, productName, power, serialNumber, batchNumber, expiryDate, referenceRate, settlementStatus, returnedAt, consumedAt, createdAt, updatedAt) SELECT id, sampleIssueId, inventoryUnitId, productId, productName, power, serialNumber, batchNumber, expiryDate, referenceRate, settlementStatus, returnedAt, consumedAt, createdAt, updatedAt FROM sample_issue_items_old")
+                    database.execSQL("DROP TABLE sample_issue_items_old")
+                    database.execSQL("CREATE INDEX index_sample_issue_items_sampleIssueId ON sample_issue_items(sampleIssueId)")
+                    database.execSQL("CREATE INDEX index_sample_issue_items_inventoryUnitId ON sample_issue_items(inventoryUnitId)")
+                    database.execSQL("CREATE INDEX index_sample_issue_items_productId ON sample_issue_items(productId)")
+                    database.execSQL("CREATE INDEX index_sample_issue_items_serialNumber ON sample_issue_items(serialNumber)")
+                    database.execSQL("CREATE INDEX index_sample_issue_items_settlementStatus ON sample_issue_items(settlementStatus)")
+
+                    // 8. Make serialNumber nullable in purchase_return_lenses
+                    database.execSQL("ALTER TABLE purchase_return_lenses RENAME TO purchase_return_lenses_old")
+                    database.execSQL("""
+                        CREATE TABLE purchase_return_lenses (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            purchaseReturnItemId INTEGER NOT NULL,
+                            originalPurchaseLensId INTEGER NOT NULL,
+                            serialNumber TEXT,
+                            expiryDate TEXT NOT NULL,
+                            FOREIGN KEY(purchaseReturnItemId) REFERENCES purchase_return_items(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(originalPurchaseLensId) REFERENCES purchase_lenses(id) ON UPDATE NO ACTION ON DELETE NO ACTION
+                        )
+                    """.trimIndent())
+                    database.execSQL("INSERT INTO purchase_return_lenses (id, purchaseReturnItemId, originalPurchaseLensId, serialNumber, expiryDate) SELECT id, purchaseReturnItemId, originalPurchaseLensId, serialNumber, expiryDate FROM purchase_return_lenses_old")
+                    database.execSQL("DROP TABLE purchase_return_lenses_old")
+                    database.execSQL("CREATE INDEX index_purchase_return_lenses_purchaseReturnItemId ON purchase_return_lenses(purchaseReturnItemId)")
+                    database.execSQL("CREATE UNIQUE INDEX index_purchase_return_lenses_originalPurchaseLensId ON purchase_return_lenses(originalPurchaseLensId)")
+                    database.execSQL("CREATE INDEX index_purchase_return_lenses_serialNumber ON purchase_return_lenses(serialNumber)")
+
+                    // 9. Make serialNumber nullable in sales_credit_note_lenses
+                    database.execSQL("ALTER TABLE sales_credit_note_lenses RENAME TO sales_credit_note_lenses_old")
+                    database.execSQL("""
+                        CREATE TABLE sales_credit_note_lenses (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            creditNoteItemId INTEGER NOT NULL,
+                            originalSaleLensId INTEGER,
+                            inventoryUnitId INTEGER NOT NULL,
+                            serialNumber TEXT,
+                            power TEXT NOT NULL DEFAULT '',
+                            batchNumber TEXT NOT NULL DEFAULT '',
+                            expiryDate TEXT NOT NULL DEFAULT '',
+                            returnToStock INTEGER NOT NULL DEFAULT 1,
+                            FOREIGN KEY(creditNoteItemId) REFERENCES sales_credit_note_items(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(originalSaleLensId) REFERENCES sale_lenses(id) ON UPDATE NO ACTION ON DELETE NO ACTION,
+                            FOREIGN KEY(inventoryUnitId) REFERENCES inventory_units(id) ON UPDATE NO ACTION ON DELETE NO ACTION
+                        )
+                    """.trimIndent())
+                    database.execSQL("INSERT INTO sales_credit_note_lenses (id, creditNoteItemId, originalSaleLensId, inventoryUnitId, serialNumber, power, batchNumber, expiryDate, returnToStock) SELECT id, creditNoteItemId, originalSaleLensId, inventoryUnitId, serialNumber, power, batchNumber, expiryDate, returnToStock FROM sales_credit_note_lenses_old")
+                    database.execSQL("DROP TABLE sales_credit_note_lenses_old")
+                    database.execSQL("CREATE INDEX index_sales_credit_note_lenses_creditNoteItemId ON sales_credit_note_lenses(creditNoteItemId)")
+                    database.execSQL("CREATE INDEX index_sales_credit_note_lenses_originalSaleLensId ON sales_credit_note_lenses(originalSaleLensId)")
+                    database.execSQL("CREATE INDEX index_sales_credit_note_lenses_inventoryUnitId ON sales_credit_note_lenses(inventoryUnitId)")
+                    database.execSQL("CREATE INDEX index_sales_credit_note_lenses_serialNumber ON sales_credit_note_lenses(serialNumber)")
+                }
+            }
+
+        val MIGRATION_35_36 =
+            object : Migration(35, 36) {
+                override fun migrate(database: SupportSQLiteDatabase) {
+                    // 10. Make serialNumber nullable in opening_stock_items
+                    database.execSQL("ALTER TABLE opening_stock_items RENAME TO opening_stock_items_old")
+                    database.execSQL("""
+                        CREATE TABLE opening_stock_items (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            openingStockId INTEGER NOT NULL,
+                            productId INTEGER NOT NULL,
+                            productName TEXT NOT NULL,
+                            model TEXT NOT NULL DEFAULT '',
+                            power TEXT NOT NULL DEFAULT '',
+                            batchNumber TEXT NOT NULL DEFAULT '',
+                            serialNumber TEXT,
+                            rawSerial TEXT NOT NULL DEFAULT '',
+                            expiryDate TEXT NOT NULL DEFAULT '',
+                            quantity INTEGER NOT NULL,
+                            unitCost REAL NOT NULL DEFAULT 0.0,
+                            gstPercent REAL NOT NULL DEFAULT 0.0,
+                            totalCost REAL NOT NULL DEFAULT 0.0,
+                            FOREIGN KEY(openingStockId) REFERENCES opening_stocks(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(productId) REFERENCES products(id) ON UPDATE NO ACTION ON DELETE NO ACTION
+                        )
+                    """.trimIndent())
+                    database.execSQL("INSERT INTO opening_stock_items (id, openingStockId, productId, productName, model, power, batchNumber, serialNumber, rawSerial, expiryDate, quantity, unitCost, gstPercent, totalCost) SELECT id, openingStockId, productId, productName, model, power, batchNumber, serialNumber, rawSerial, expiryDate, quantity, unitCost, gstPercent, totalCost FROM opening_stock_items_old")
+                    database.execSQL("DROP TABLE opening_stock_items_old")
+                    database.execSQL("CREATE INDEX index_opening_stock_items_openingStockId ON opening_stock_items(openingStockId)")
+                    database.execSQL("CREATE INDEX index_opening_stock_items_productId ON opening_stock_items(productId)")
+                    database.execSQL("CREATE INDEX index_opening_stock_items_power ON opening_stock_items(power)")
+                }
+            }
+
+        val MIGRATION_36_37 =
+            object : Migration(36, 37) {
+                override fun migrate(database: SupportSQLiteDatabase) {
+                    // 11. Add quantity and make inventoryUnitId nullable in challan_items
+                    database.execSQL("ALTER TABLE challan_items RENAME TO challan_items_old")
+                    database.execSQL("""
+                        CREATE TABLE challan_items (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            challanId INTEGER NOT NULL,
+                            inventoryUnitId INTEGER,
+                            productId INTEGER NOT NULL,
+                            productName TEXT NOT NULL,
+                            serialNumber TEXT,
+                            power TEXT NOT NULL DEFAULT '',
+                            batchNumber TEXT NOT NULL DEFAULT '',
+                            expiryDate TEXT NOT NULL DEFAULT '',
+                            quantity INTEGER NOT NULL DEFAULT 1,
+                            rate REAL NOT NULL DEFAULT 0.0,
+                            gstPercent REAL NOT NULL DEFAULT 0.0,
+                            settlementStatus TEXT NOT NULL DEFAULT 'PENDING',
+                            saleId INTEGER,
+                            settledAt INTEGER,
+                            createdAt INTEGER NOT NULL,
+                            updatedAt INTEGER NOT NULL,
+                            FOREIGN KEY(challanId) REFERENCES challans(id) ON UPDATE NO ACTION ON DELETE CASCADE,
+                            FOREIGN KEY(inventoryUnitId) REFERENCES inventory_units(id) ON UPDATE NO ACTION ON DELETE NO ACTION,
+                            FOREIGN KEY(productId) REFERENCES products(id) ON UPDATE NO ACTION ON DELETE NO ACTION
+                        )
+                    """.trimIndent())
+                    database.execSQL("""
+                        INSERT INTO challan_items (
+                            id, challanId, inventoryUnitId, productId, productName, 
+                            serialNumber, power, batchNumber, expiryDate, quantity, 
+                            rate, gstPercent, settlementStatus, saleId, settledAt, 
+                            createdAt, updatedAt
+                        ) SELECT 
+                            id, challanId, inventoryUnitId, productId, productName, 
+                            serialNumber, power, batchNumber, expiryDate, 1, 
+                            rate, gstPercent, settlementStatus, saleId, settledAt, 
+                            createdAt, updatedAt 
+                        FROM challan_items_old
+                    """.trimIndent())
+                    database.execSQL("DROP TABLE challan_items_old")
+                    database.execSQL("CREATE INDEX index_challan_items_challanId ON challan_items(challanId)")
+                    database.execSQL("CREATE UNIQUE INDEX index_challan_items_inventoryUnitId ON challan_items(inventoryUnitId)")
+                    database.execSQL("CREATE INDEX index_challan_items_productId ON challan_items(productId)")
+                    database.execSQL("CREATE INDEX index_challan_items_serialNumber ON challan_items(serialNumber)")
+                    database.execSQL("CREATE INDEX index_challan_items_settlementStatus ON challan_items(settlementStatus)")
+                    database.execSQL("CREATE INDEX index_challan_items_saleId ON challan_items(saleId)")
+                }
+            }
+
+        // =====================================================
+        // MIGRATION 37 -> 38
+        // =====================================================
+        //
+        // Unified Account Ledger Foundation.
+        // 1. Make partyId nullable.
+        // 2. Add targetAccountId.
+        // =====================================================
+
+        val MIGRATION_37_38 =
+            object : Migration(37, 38) {
+                override fun migrate(database: SupportSQLiteDatabase) {
+                    // Create new table with updated schema
+                    database.execSQL("""
+                        CREATE TABLE financial_transactions_new (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            transactionDate TEXT NOT NULL,
+                            amount REAL NOT NULL,
+                            type TEXT NOT NULL,
+                            documentNumber TEXT,
+                            accountId INTEGER NOT NULL,
+                            partyId INTEGER,
+                            targetAccountId INTEGER,
+                            referenceNumber TEXT NOT NULL DEFAULT '',
+                            remarks TEXT NOT NULL DEFAULT '',
+                            status TEXT NOT NULL DEFAULT 'DRAFT',
+                            financialYearStart INTEGER NOT NULL,
+                            createdAt INTEGER NOT NULL,
+                            updatedAt INTEGER NOT NULL,
+                            FOREIGN KEY(accountId) REFERENCES accounts(id) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                            FOREIGN KEY(partyId) REFERENCES parties(id) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                            FOREIGN KEY(targetAccountId) REFERENCES accounts(id) ON UPDATE NO ACTION ON DELETE RESTRICT
+                        )
+                    """.trimIndent())
+
+                    // Copy existing data
+                    database.execSQL("""
+                        INSERT INTO financial_transactions_new (
+                            id, transactionDate, amount, type, documentNumber, 
+                            accountId, partyId, targetAccountId, referenceNumber, 
+                            remarks, status, financialYearStart, createdAt, updatedAt
+                        ) SELECT 
+                            id, transactionDate, amount, type, documentNumber, 
+                            accountId, partyId, NULL, referenceNumber, 
+                            remarks, status, financialYearStart, createdAt, updatedAt 
+                        FROM financial_transactions
+                    """.trimIndent())
+
+                    // Remove old table and rename new
+                    database.execSQL("DROP TABLE financial_transactions")
+                    database.execSQL("ALTER TABLE financial_transactions_new RENAME TO financial_transactions")
+
+                    // Re-create indexes
+                    database.execSQL("CREATE INDEX index_financial_transactions_accountId ON financial_transactions(accountId)")
+                    database.execSQL("CREATE INDEX index_financial_transactions_partyId ON financial_transactions(partyId)")
+                    database.execSQL("CREATE INDEX index_financial_transactions_targetAccountId ON financial_transactions(targetAccountId)")
+                    database.execSQL("CREATE INDEX index_financial_transactions_transactionDate ON financial_transactions(transactionDate)")
+                    database.execSQL("CREATE INDEX index_financial_transactions_type ON financial_transactions(type)")
+                    database.execSQL("CREATE INDEX index_financial_transactions_status ON financial_transactions(status)")
+                    database.execSQL("CREATE INDEX index_financial_transactions_financialYearStart ON financial_transactions(financialYearStart)")
+                }
+            }
+
+        // =====================================================
+        // MIGRATION 38 -> 39
+        // =====================================================
+        //
+        // ITC Eligibility & Reversal Fields for Purchases.
+        // =====================================================
+
+        val MIGRATION_38_39 =
+            object : Migration(38, 39) {
+                override fun migrate(database: SupportSQLiteDatabase) {
+                    database.execSQL("ALTER TABLE purchases ADD COLUMN itcStatus TEXT NOT NULL DEFAULT 'PENDING_REVIEW'")
+                    database.execSQL("ALTER TABLE purchases ADD COLUMN eligibleCgst REAL NOT NULL DEFAULT 0.0")
+                    database.execSQL("ALTER TABLE purchases ADD COLUMN eligibleSgst REAL NOT NULL DEFAULT 0.0")
+                    database.execSQL("ALTER TABLE purchases ADD COLUMN eligibleIgst REAL NOT NULL DEFAULT 0.0")
+                    database.execSQL("ALTER TABLE purchases ADD COLUMN ineligibleCgst REAL NOT NULL DEFAULT 0.0")
+                    database.execSQL("ALTER TABLE purchases ADD COLUMN ineligibleSgst REAL NOT NULL DEFAULT 0.0")
+                    database.execSQL("ALTER TABLE purchases ADD COLUMN ineligibleIgst REAL NOT NULL DEFAULT 0.0")
+                    database.execSQL("ALTER TABLE purchases ADD COLUMN reversalCgst REAL NOT NULL DEFAULT 0.0")
+                    database.execSQL("ALTER TABLE purchases ADD COLUMN reversalSgst REAL NOT NULL DEFAULT 0.0")
+                    database.execSQL("ALTER TABLE purchases ADD COLUMN reversalIgst REAL NOT NULL DEFAULT 0.0")
+                    database.execSQL("ALTER TABLE purchases ADD COLUMN reclaimableCgst REAL NOT NULL DEFAULT 0.0")
+                    database.execSQL("ALTER TABLE purchases ADD COLUMN reclaimableSgst REAL NOT NULL DEFAULT 0.0")
+                    database.execSQL("ALTER TABLE purchases ADD COLUMN reclaimableIgst REAL NOT NULL DEFAULT 0.0")
+                }
+            }
+
+        // =====================================================
+        // DATABASE CALLBACK
+        // =====================================================
+
+        val CALLBACK = object : Callback() {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                super.onCreate(db)
+                // Initial categories are populated here.
+                // We use raw SQL to avoid dependency on DAOs during creation.
+                val categories = listOf("IOL", "CONSUMABLE", "MACHINE", "INSTRUMENT", "OTHER")
+                categories.forEach { name ->
+                    db.execSQL("INSERT OR IGNORE INTO product_categories (name, isActive) VALUES ('$name', 1)")
+                }
+            }
+
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                super.onOpen(db)
+                // Ensure initial categories exist even if db was created without them.
+                val categories = listOf("IOL", "CONSUMABLE", "MACHINE", "INSTRUMENT", "OTHER")
+                categories.forEach { name ->
+                    db.execSQL("INSERT OR IGNORE INTO product_categories (name, isActive) VALUES ('$name', 1)")
+                }
+            }
+        }
 
     }
 }

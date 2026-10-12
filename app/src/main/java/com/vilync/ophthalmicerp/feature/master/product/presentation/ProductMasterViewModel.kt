@@ -7,7 +7,7 @@ import com.vilync.ophthalmicerp.feature.master.party.data.PartyRepository
 import com.vilync.ophthalmicerp.feature.master.party.model.PartyType
 import com.vilync.ophthalmicerp.feature.master.product.model.ProductMaster
 import com.vilync.ophthalmicerp.feature.master.product.model.ProductUnit
-import com.vilync.ophthalmicerp.feature.product.model.ProductCategory
+import com.vilync.ophthalmicerp.feature.product.data.ProductCategoryRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +18,8 @@ import kotlinx.coroutines.launch
 
 class ProductMasterViewModel(
     private val repository: ProductMasterRepository,
-    private val partyRepository: PartyRepository
+    private val partyRepository: PartyRepository,
+    private val categoryRepository: ProductCategoryRepository
 ) : ViewModel() {
 
     private val _uiState =
@@ -58,6 +59,17 @@ class ProductMasterViewModel(
 
     init {
         observeManufacturerSuggestions()
+        observeCategories()
+    }
+
+    private fun observeCategories() {
+        viewModelScope.launch {
+            categoryRepository.getAllActiveCategories().collect { categories ->
+                _uiState.value = _uiState.value.copy(
+                    categories = categories.map { it.name }
+                )
+            }
+        }
     }
 
 
@@ -465,10 +477,10 @@ class ProductMasterViewModel(
     // =========================================================
 
     fun updateCategory(
-        value: ProductCategory
+        value: String
     ) {
 
-        if (value == ProductCategory.IOL) {
+        if (value.equals("IOL", ignoreCase = true)) {
 
             _uiState.value =
                 _uiState.value.copy(
@@ -501,6 +513,20 @@ class ProductMasterViewModel(
         recalculatePrices()
 
         _saveSuccess.value = false
+    }
+
+
+    fun addNewCategory(name: String) {
+        viewModelScope.launch {
+            val result = categoryRepository.addCategory(name)
+            if (result > 0) {
+                updateCategory(name.trim().uppercase())
+            } else if (result == -2L) {
+                setError("Category '$name' already exists.")
+            } else {
+                setError("Invalid category name.")
+            }
+        }
     }
 
 

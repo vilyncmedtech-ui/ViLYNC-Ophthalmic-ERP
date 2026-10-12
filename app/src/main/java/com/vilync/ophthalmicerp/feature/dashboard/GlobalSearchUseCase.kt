@@ -30,7 +30,7 @@ class GlobalSearchUseCase(
         // 2. Serials
         val serials = database.inventoryDao().findBySerialSuffix(q)
         results.addAll(serials.take(5).map {
-            SearchResult(it.id, it.serialNumber, "Status: ${it.status} • Power: ${it.power}", "Serials", "serial_movement_history/${it.id}")
+            SearchResult(it.id, it.serialNumber.orEmpty(), "Status: ${it.status} • Power: ${it.power}", "Serials", "serial_movement_history/${it.id}")
         })
 
         // 3. Parties (Customers/Suppliers)

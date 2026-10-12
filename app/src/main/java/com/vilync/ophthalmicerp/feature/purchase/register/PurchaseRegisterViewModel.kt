@@ -1,5 +1,6 @@
 package com.vilync.ophthalmicerp.feature.purchase.register
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -72,6 +73,15 @@ class PurchaseRegisterViewModel(
 
 ) : ViewModel() {
 
+    init {
+        viewModelScope.launch {
+            try {
+                purchaseRepository.cleanupOrphanedPurchaseInventory()
+            } catch (e: Exception) {
+                Log.e("ORPHAN_CLEANUP", "Failed to cleanup orphaned inventory: ${e.message}")
+            }
+        }
+    }
 
     private val searchQuery =
         MutableStateFlow("")

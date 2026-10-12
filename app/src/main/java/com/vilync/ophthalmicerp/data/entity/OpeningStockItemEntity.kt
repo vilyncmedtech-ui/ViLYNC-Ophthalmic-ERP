@@ -43,7 +43,7 @@ data class OpeningStockItemEntity(
 
     val batchNumber: String = "",
 
-    val serialNumber: String = "",
+    val serialNumber: String?,
 
     val rawSerial: String = "",
 

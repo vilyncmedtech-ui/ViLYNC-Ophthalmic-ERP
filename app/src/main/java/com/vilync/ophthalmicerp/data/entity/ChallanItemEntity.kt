@@ -56,12 +56,9 @@ data class ChallanItemEntity(
     // PHYSICAL INVENTORY UNIT
     // =========================================================
 
-    /*
-     * Authoritative identity of the physical lens/unit.
-     *
-     * Never identify a physical lens only by Product + Power.
-     */
-    val inventoryUnitId: Long,
+    // Authoritative identity of the physical lens/unit.
+    // Nullable for non-serialized products.
+    val inventoryUnitId: Long?,
 
 
     // =========================================================
@@ -78,10 +75,17 @@ data class ChallanItemEntity(
 
 
     // =========================================================
+    // QUANTITY
+    // =========================================================
+
+    val quantity: Int = 1,
+
+
+    // =========================================================
     // LENS TRACEABILITY SNAPSHOTS
     // =========================================================
 
-    val serialNumber: String,
+    val serialNumber: String?,
 
     val power: String = "",
 

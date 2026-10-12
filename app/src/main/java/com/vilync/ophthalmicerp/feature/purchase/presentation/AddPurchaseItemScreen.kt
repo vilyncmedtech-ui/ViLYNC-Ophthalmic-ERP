@@ -19,12 +19,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import com.vilync.ophthalmicerp.ui.components.CategoryDropdown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -196,7 +198,7 @@ fun AddPurchaseItemScreen(
                                                 listOf(
                                                     product.model,
                                                     product.brand,
-                                                    product.category.name,
+                                                    product.category,
                                                     product.hsnCode
                                                 )
                                                     .filter { it.isNotBlank() }
@@ -230,15 +232,12 @@ fun AddPurchaseItemScreen(
                         modifier = Modifier.weight(1f)
                     )
 
-                    CompactPurchaseField(
-                        value = uiState.category,
-                        onValueChange = {
-                            viewModel.updateCategory(
-                                it.uppercase(Locale.getDefault())
-                            )
-                        },
-                        label = "Category",
-                        modifier = Modifier.weight(1f)
+                    CategoryDropdown(
+                        selectedCategory = uiState.category,
+                        categories = uiState.categories,
+                        onCategorySelected = { viewModel.updateCategory(it) },
+                        onAddNewCategory = { viewModel.addNewCategory(it) },
+                        modifier = Modifier.weight(1.2f)
                     )
 
                     CompactPurchaseField(
@@ -278,24 +277,26 @@ fun AddPurchaseItemScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedTextField(
-                        value = uiState.power,
-                        onValueChange = viewModel::updatePower,
-                        label = { Text("Power") },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Decimal,
-                            imeAction = ImeAction.Next
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .onFocusChanged { focusState ->
-                                if (!focusState.isFocused) {
-                                    viewModel.formatPower()
-                                }
-                            },
-                        singleLine = true,
-                        colors = compactFieldColors()
-                    )
+                    if (isIol) {
+                        OutlinedTextField(
+                            value = uiState.power,
+                            onValueChange = viewModel::updatePower,
+                            label = { Text("Power") },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal,
+                                imeAction = ImeAction.Next
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .onFocusChanged { focusState ->
+                                    if (!focusState.isFocused) {
+                                        viewModel.formatPower()
+                                    }
+                                },
+                            singleLine = true,
+                            colors = compactFieldColors()
+                        )
+                    }
 
                     CompactPurchaseField(
                         value =
@@ -339,16 +340,27 @@ fun AddPurchaseItemScreen(
                         modifier = Modifier.weight(0.75f)
                     )
 
-                    CompactPurchaseField(
-                        value = uiState.batchNumber,
-                        onValueChange = {
-                            viewModel.updateBatchNumber(
-                                it.uppercase(Locale.getDefault())
+                    Column(modifier = Modifier.weight(1.5f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = uiState.batchApplicable,
+                                onCheckedChange = { viewModel.updateBatchApplicable(it) }
                             )
-                        },
-                        label = "Batch / Lot",
-                        modifier = Modifier.weight(1.25f)
-                    )
+                            Text("Batch", style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (uiState.batchApplicable) {
+                            CompactPurchaseField(
+                                value = uiState.batchNumber,
+                                onValueChange = {
+                                    viewModel.updateBatchNumber(
+                                        it.uppercase(Locale.getDefault())
+                                    )
+                                },
+                                label = "Batch / Lot",
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
                 }
 
                 if (isIol) {
@@ -532,211 +544,229 @@ fun AddPurchaseItemScreen(
                                         verticalAlignment =
                                             Alignment.Top
                                     ) {
-
-                                        OutlinedTextField(
-                                            value =
-                                                lensDetail
-                                                    .serialNumber,
-
-                                            onValueChange = {
-                                                    value ->
-
-                                                if (isEditing) {
-                                                    viewModel
-                                                        .updateLensSerialNumber(
-                                                            index = index,
-                                                            value = value.uppercase(Locale.getDefault())
-                                                        )
-                                                }
-                                            },
-
-                                            label = {
-                                                Text(
-                                                    "Serial Number"
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(
+                                                    checked = lensDetail.serialApplicable,
+                                                    onCheckedChange = { viewModel.updateLensSerialApplicable(index, it) },
+                                                    enabled = isEditing
                                                 )
-                                            },
-
-                                            placeholder = {
-                                                Text(
-                                                    "SN${index + 1}"
-                                                )
-                                            },
-
-                                            isError =
-                                                index in
-                                                        uiState
-                                                            .duplicateSerialIndexes,
-
-                                            supportingText = {
-                                                when {
-                                                    index in uiState.checkingSerialIndexes -> {
-                                                        Text(
-                                                            "Checking Serial Number..."
-                                                        )
-                                                    }
-
-                                                    index in uiState.duplicateSerialIndexes -> {
-                                                        Text(
-                                                            "Serial Number already exists / is duplicated.",
-                                                            color =
-                                                                MaterialTheme
-                                                                    .colorScheme
-                                                                    .error
-                                                        )
-                                                    }
-
-                                                    lensDetail.serialNumber.isNotBlank() -> {
-                                                        Text(
-                                                            "Serial Number available"
-                                                        )
-                                                    }
-                                                }
-                                            },
-
-                                            modifier =
-                                                Modifier.weight(
-                                                    1f
-                                                ),
-
-                                            readOnly =
-                                                !isEditing,
-
-                                            singleLine =
-                                                true
-                                        )
-
-
-                                        OutlinedTextField(
-                                            value =
-                                                lensDetail
-                                                    .expiryDate,
-
-                                            onValueChange = {
-                                                    value ->
-
-                                                if (isEditing) {
-
-                                                    viewModel
-                                                        .updateLensExpiry(
-                                                            index =
-                                                                index,
-
-                                                            value =
-                                                                value
-                                                        )
-                                                }
-                                            },
-
-                                            label = {
-                                                Text(
-                                                    "Expiry MMYY"
-                                                )
-                                            },
-
-                                            placeholder = {
-                                                Text(
-                                                    "1229"
-                                                )
-                                            },
-
-                                            supportingText = {
-
-                                                when {
-
-                                                    lensDetail
-                                                        .expiryDate
-                                                        .isBlank() -> {
-
-                                                        Text(
-                                                            "Example: 1229"
-                                                        )
-                                                    }
-
-
-                                                    lensDetail
-                                                        .expiryDate
-                                                        .length < 4 -> {
-
-                                                        Text(
-                                                            "Enter MMYY"
-                                                        )
-                                                    }
-
-
-                                                    else -> {
-
-                                                        val month =
-                                                            lensDetail
-                                                                .expiryDate
-                                                                .take(2)
-                                                                .toIntOrNull()
-
-                                                        if (
-                                                            month == null ||
-                                                            month !in 1..12
-                                                        ) {
-
-                                                            Text(
-                                                                text =
-                                                                    "Invalid month",
-
-                                                                color =
-                                                                    MaterialTheme
-                                                                        .colorScheme
-                                                                        .error
-                                                            )
-
-                                                        } else {
-
-                                                            Text(
-                                                                "MMYY accepted"
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            },
-
-                                            isError =
-                                                run {
-
-                                                    if (
+                                                Text("Serial No.", style = MaterialTheme.typography.bodySmall)
+                                            }
+                                            if (lensDetail.serialApplicable) {
+                                                OutlinedTextField(
+                                                    value =
                                                         lensDetail
-                                                            .expiryDate
-                                                            .length != 4
-                                                    ) {
+                                                            .serialNumber.orEmpty(),
 
-                                                        false
+                                                    onValueChange = {
+                                                            value ->
 
-                                                    } else {
+                                                        if (isEditing) {
+                                                            viewModel
+                                                                .updateLensSerialNumber(
+                                                                    index = index,
+                                                                    value = value.uppercase(Locale.getDefault())
+                                                                )
+                                                        }
+                                                    },
 
-                                                        val month =
+                                                    label = {
+                                                        Text(
+                                                            "Serial Number"
+                                                        )
+                                                    },
+
+                                                    placeholder = {
+                                                        Text(
+                                                            "SN${index + 1}"
+                                                        )
+                                                    },
+
+                                                    isError =
+                                                        index in
+                                                                uiState
+                                                                    .duplicateSerialIndexes,
+
+                                                    supportingText = {
+                                                        when {
+                                                            index in uiState.checkingSerialIndexes -> {
+                                                                Text(
+                                                                    "Checking Serial Number..."
+                                                                )
+                                                            }
+
+                                                            index in uiState.duplicateSerialIndexes -> {
+                                                                Text(
+                                                                    "Serial Number already exists / is duplicated.",
+                                                                    color =
+                                                                        MaterialTheme
+                                                                            .colorScheme
+                                                                            .error
+                                                                )
+                                                            }
+
+                                                            !lensDetail.serialNumber.isNullOrBlank() -> {
+                                                                Text(
+                                                                    "Serial Number available"
+                                                                )
+                                                            }
+                                                        }
+                                                    },
+
+                                                    modifier =
+                                                        Modifier.fillMaxWidth(),
+
+                                                    readOnly =
+                                                        !isEditing,
+
+                                                    singleLine =
+                                                        true
+                                                )
+                                            }
+                                        }
+
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(
+                                                    checked = lensDetail.expiryApplicable,
+                                                    onCheckedChange = { viewModel.updateLensExpiryApplicable(index, it) },
+                                                    enabled = isEditing
+                                                )
+                                                Text("Expiry", style = MaterialTheme.typography.bodySmall)
+                                            }
+                                            if (lensDetail.expiryApplicable) {
+                                                OutlinedTextField(
+                                                    value =
+                                                        lensDetail
+                                                            .expiryDate,
+
+                                                    onValueChange = {
+                                                            value ->
+
+                                                        if (isEditing) {
+
+                                                            viewModel
+                                                                .updateLensExpiry(
+                                                                    index =
+                                                                        index,
+
+                                                                    value =
+                                                                        value
+                                                                )
+                                                        }
+                                                    },
+
+                                                    label = {
+                                                        Text(
+                                                            "Expiry MMYY"
+                                                        )
+                                                    },
+
+                                                    placeholder = {
+                                                        Text(
+                                                            "1229"
+                                                        )
+                                                    },
+
+                                                    supportingText = {
+
+                                                        when {
+
                                                             lensDetail
                                                                 .expiryDate
-                                                                .take(2)
-                                                                .toIntOrNull()
+                                                                .isBlank() -> {
 
-                                                        month == null ||
-                                                                month !in 1..12
-                                                    }
-                                                },
+                                                                Text(
+                                                                    "Example: 1229"
+                                                                )
+                                                            }
 
-                                            keyboardOptions =
-                                                KeyboardOptions(
-                                                    keyboardType =
-                                                        KeyboardType.Number
-                                                ),
 
-                                            modifier =
-                                                Modifier.weight(
-                                                    1f
-                                                ),
+                                                            lensDetail
+                                                                .expiryDate
+                                                                .length < 4 -> {
 
-                                            readOnly =
-                                                !isEditing,
+                                                                Text(
+                                                                    "Enter MMYY"
+                                                                )
+                                                            }
 
-                                            singleLine =
-                                                true
-                                        )
+
+                                                            else -> {
+
+                                                                val month =
+                                                                    lensDetail
+                                                                        .expiryDate
+                                                                        .take(2)
+                                                                        .toIntOrNull()
+
+                                                                if (
+                                                                    month == null ||
+                                                                    month !in 1..12
+                                                                ) {
+
+                                                                    Text(
+                                                                        text =
+                                                                            "Invalid month",
+
+                                                                        color =
+                                                                            MaterialTheme
+                                                                                .colorScheme
+                                                                                .error
+                                                                    )
+
+                                                                } else {
+
+                                                                    Text(
+                                                                        "MMYY accepted"
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    },
+
+                                                    isError =
+                                                        run {
+
+                                                            if (
+                                                                lensDetail
+                                                                    .expiryDate
+                                                                    .length != 4
+                                                            ) {
+
+                                                                false
+
+                                                            } else {
+
+                                                                val month =
+                                                                    lensDetail
+                                                                        .expiryDate
+                                                                        .take(2)
+                                                                        .toIntOrNull()
+
+                                                                month == null ||
+                                                                        month !in 1..12
+                                                            }
+                                                        },
+
+                                                    keyboardOptions =
+                                                        KeyboardOptions(
+                                                            keyboardType =
+                                                                KeyboardType.Number
+                                                        ),
+
+                                                    modifier =
+                                                        Modifier.fillMaxWidth(),
+
+                                                    readOnly =
+                                                        !isEditing,
+
+                                                    singleLine =
+                                                        true
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

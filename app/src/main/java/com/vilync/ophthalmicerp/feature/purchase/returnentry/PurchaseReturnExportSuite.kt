@@ -47,7 +47,7 @@ object PurchaseReturnExportSuite {
                 val itmLenses = lenses[itm.id].orEmpty()
                 row(
                     itm.productName,
-                    itmLenses.joinToString(", ") { it.serialNumber },
+                    itmLenses.joinToString(", ") { it.serialNumber ?: "N/A" },
                     itm.quantity.toString(),
                     "%.2f".format(itm.rate),
                     "${itm.gstPercent}%",

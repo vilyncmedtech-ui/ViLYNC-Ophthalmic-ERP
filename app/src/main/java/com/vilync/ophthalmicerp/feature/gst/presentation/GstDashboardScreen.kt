@@ -146,8 +146,8 @@ private fun GstSummaryContent(
 
         GstAmountCard(
             modifier = Modifier.weight(1f),
-            title = "Input GST / ITC",
-            amount = summary.inputGst,
+            title = "Confirmed Eligible ITC",
+            amount = summary.eligibleInputGst,
             subtitle =
                 "${summary.purchaseCount} purchases",
             background = Color(0xFFDDF5E5)
@@ -157,7 +157,7 @@ private fun GstSummaryContent(
             modifier = Modifier.weight(1f),
             title = "Net GST Position",
             amount = summary.netGstPosition,
-            subtitle = "Output GST - Input GST",
+            subtitle = "Output GST - Eligible ITC",
             background = Color(0xFFEDE4FF)
         )
     }
@@ -193,20 +193,32 @@ private fun GstSummaryContent(
 
         GstDetailCard(
             modifier = Modifier.weight(1f),
-            title = "Input GST / Purchase Tax",
+            title = "Input GST / ITC Breakdown",
             background = Color(0xFFDDF4F5),
             rows = listOf(
                 "Purchase Taxable Value" to
                         summary.inputTaxableValue,
 
-                "Total Input GST" to
-                        summary.inputGst
+                "Total Recorded GST" to
+                        summary.inputGst,
+
+                "Confirmed Eligible" to
+                        summary.eligibleInputGst,
+
+                "Pending Review" to
+                        summary.pendingReviewInputGst,
+
+                "Ineligible" to
+                        summary.ineligibleInputGst,
+
+                "Reversals" to
+                        summary.reversalInputGst
             ),
             note =
-                "Historical purchase tax is shown as " +
-                        "total Input GST. CGST/SGST/IGST " +
-                        "head-wise ITC is not reclassified " +
-                        "or recalculated."
+                "Net GST Position is calculated using " +
+                        "Confirmed Eligible ITC. Unclassified " +
+                        "(Pending Review) purchases are excluded " +
+                        "until reviewed."
         )
     }
 

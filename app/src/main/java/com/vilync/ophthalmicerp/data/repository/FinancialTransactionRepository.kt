@@ -17,6 +17,10 @@ class FinancialTransactionRepository(
         financialTransactionDao.updateTransaction(transaction)
     }
 
+    suspend fun deleteTransactionsByDocumentNumber(docNo: String) {
+        financialTransactionDao.deleteTransactionsByDocumentNumber(docNo)
+    }
+
     fun getAllTransactions(): Flow<List<FinancialTransactionEntity>> {
         return financialTransactionDao.getAllTransactions()
     }

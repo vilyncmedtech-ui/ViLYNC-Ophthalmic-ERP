@@ -327,7 +327,7 @@ private fun PurchaseReturnItemCard(
                         )
                         Column {
                             Text(
-                                text = lens.serialNumber,
+                                text = lens.serialNumber.orEmpty(),
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text("Expiry: ${lens.expiryDate}")

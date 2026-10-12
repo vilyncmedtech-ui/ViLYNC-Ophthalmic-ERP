@@ -66,43 +66,50 @@ class OpeningStockUseCase(
                 if (trackingMode == TrackingType.SERIAL) {
                     val serialNumber = item.serialNumber
                     
-                    if (serialNumber.isBlank()) {
-                        throw IllegalStateException("Serial Number (LMDE) is required for product ${item.productName}")
+                    // If serialNumber is null, it means the user opted out in UI.
+                    // If it is non-null but blank, it means it was required but missed.
+                    if (serialNumber != null && serialNumber.isBlank()) {
+                        val prefix = product.serialPrefix.ifBlank { "Serial Number" }
+                        throw IllegalStateException("Serial Number ($prefix) is required for product ${item.productName}")
                     }
 
-                    // Strict Active Serial Validation
-                    val existingUnit = inventoryRepository.getBySerialNumber(serialNumber)
-                    if (existingUnit != null && isStatusActive(existingUnit.status)) {
-                        throw IllegalStateException("Serial Number $serialNumber is already active in inventory (Status: ${existingUnit.status})")
+                    // Strict Active Serial Validation (if provided)
+                    if (!serialNumber.isNullOrBlank()) {
+                        val existingUnit = inventoryRepository.getBySerialNumber(serialNumber)
+                        if (existingUnit != null && isStatusActive(existingUnit.status)) {
+                            throw IllegalStateException("Serial Number $serialNumber is already active in inventory (Status: ${existingUnit.status})")
+                        }
                     }
 
-                    val inventoryUnitId = inventoryRepository.insertInventoryUnit(
-                        InventoryUnitEntity(
-                            productId = item.productId,
-                            power = item.power,
-                            serialNumber = serialNumber,
-                            batchNumber = item.batchNumber, 
-                            expiryDate = item.expiryDate,
-                            receivedDate = openingStock.entryDate,
-                            supplierName = "OPENING STOCK",
-                            purchaseInvoiceNumber = finalEntryNumber,
-                            status = "IN_STOCK"
+                    repeat(item.quantity) {
+                        val inventoryUnitId = inventoryRepository.insertInventoryUnit(
+                            InventoryUnitEntity(
+                                productId = item.productId,
+                                power = item.power,
+                                serialNumber = serialNumber,
+                                batchNumber = item.batchNumber, 
+                                expiryDate = item.expiryDate,
+                                receivedDate = openingStock.entryDate,
+                                supplierName = "OPENING STOCK",
+                                purchaseInvoiceNumber = finalEntryNumber,
+                                status = "IN_STOCK"
+                            )
                         )
-                    )
 
-                    stockMovementRepository.insertMovement(
-                        StockMovementEntity(
-                            inventoryUnitId = inventoryUnitId,
-                            serialNumber = serialNumber,
-                            movementType = "OPENING_STOCK",
-                            fromStatus = "",
-                            toStatus = "IN_STOCK",
-                            partyName = "INTERNAL",
-                            referenceNumber = finalEntryNumber,
-                            movementDate = openingStock.entryDate,
-                            remarks = "Opening stock initialization"
+                        stockMovementRepository.insertMovement(
+                            StockMovementEntity(
+                                inventoryUnitId = inventoryUnitId,
+                                serialNumber = serialNumber,
+                                movementType = "OPENING_STOCK",
+                                fromStatus = "",
+                                toStatus = "IN_STOCK",
+                                partyName = "INTERNAL",
+                                referenceNumber = finalEntryNumber,
+                                movementDate = openingStock.entryDate,
+                                remarks = "Opening stock initialization"
+                            )
                         )
-                    )
+                    }
                 }
             }
 
@@ -127,70 +134,102 @@ class OpeningStockUseCase(
         }
     }
 
-    suspend fun cancelOpeningStock(openingStockId: Long, reason: String) {
+    suspend fun checkCancellationEligibility(openingStockId: Long): List<OpeningStockCancellationReviewItem> {
+        val openingStock = openingStockRepository.getOpeningStockById(openingStockId)
+            ?: throw IllegalStateException("Opening Stock document not found.")
+
+        val units = inventoryRepository.getUnitsByInvoice(openingStock.entryNumber)
+
+        return units.map { unit ->
+            val product = productMasterRepository.getProductById(unit.productId)
+            val movementCount = stockMovementRepository.countDownstreamMovements(unit.id)
+
+            val isLocked = unit.status != "IN_STOCK" || movementCount > 0
+
+            OpeningStockCancellationReviewItem(
+                inventoryUnitId = unit.id,
+                productId = unit.productId,
+                productName = product?.productName ?: "Unknown Product",
+                serialNumber = unit.serialNumber,
+                status = if (isLocked) UnitCancellationStatus.LOCKED else UnitCancellationStatus.AVAILABLE,
+                lockReason = if (isLocked) "Used — cannot be cancelled" else null
+            )
+        }
+    }
+
+    suspend fun cancelOpeningStock(openingStockId: Long, reason: String, unitIdsToCancel: List<Long>) {
         openingStockRepository.withTransaction {
             val openingStock = openingStockRepository.getOpeningStockById(openingStockId)
                 ?: throw IllegalStateException("Opening Stock document not found.")
 
-            if (openingStock.status != "POSTED") {
-                throw IllegalStateException("Only POSTED documents can be cancelled.")
+            if (openingStock.status != "POSTED" && openingStock.status != "PARTIALLY_CANCELLED") {
+                throw IllegalStateException("Only POSTED or PARTIALLY_CANCELLED documents can be cancelled.")
             }
 
-            val items = openingStockRepository.getOpeningStockItemsList(openingStockId)
+            val allUnits = inventoryRepository.getUnitsByInvoice(openingStock.entryNumber)
+            val unitsToProcess = allUnits.filter { it.id in unitIdsToCancel }
 
-            items.forEach { item ->
-                val product = productMasterRepository.getProductById(item.productId)
-                    ?: return@forEach
+            unitsToProcess.forEach { unit ->
+                if (unit.status == "CANCELLED_FROM_OPENING") return@forEach
 
-                val trackingMode = when {
-                    product.serialNumberRequired -> TrackingType.SERIAL
-                    product.batchApplicable -> TrackingType.BATCH
-                    else -> TrackingType.QUANTITY
+                val movementCount = stockMovementRepository.countDownstreamMovements(unit.id)
+                if (movementCount > 0) {
+                    val ident = unit.serialNumber ?: "Unserialized Unit (${unit.id})"
+                    throw IllegalStateException("Inventory unit ($ident) cannot be cancelled because it has downstream stock movements ($movementCount).")
                 }
 
-                if (trackingMode == TrackingType.SERIAL) {
-                    val serialToLookup = if (item.serialNumber.isNotBlank()) item.serialNumber else item.batchNumber
-                    val unit = inventoryRepository.getBySerialNumber(serialToLookup)
-                    
-                    if (unit == null) {
-                        throw IllegalStateException("Physical inventory unit for Serial Number $serialToLookup could not be found. Reversal failed.")
-                    }
+                // Reversal Entry Pattern
+                inventoryRepository.updateStatus(unit.id, "CANCELLED_FROM_OPENING")
 
-                    val movementCount = stockMovementRepository.countDownstreamMovements(unit.id)
-                    if (movementCount > 0) {
-                        throw IllegalStateException("Serial Number $serialToLookup cannot be cancelled because it has downstream stock movements ($movementCount).")
-                    }
-
-                    // Reversal Entry Pattern
-                    inventoryRepository.updateStatus(unit.id, "CANCELLED_FROM_OPENING")
-                    
-                    stockMovementRepository.insertMovement(
-                        StockMovementEntity(
-                            inventoryUnitId = unit.id,
-                            serialNumber = serialToLookup,
-                            movementType = "OPENING_STOCK_CANCELLED",
-                            fromStatus = "IN_STOCK",
-                            toStatus = "CANCELLED_FROM_OPENING",
-                            partyName = "INTERNAL",
-                            referenceNumber = openingStock.entryNumber,
-                            movementDate = openingStock.entryDate,
-                            remarks = "Opening stock cancelled: $reason"
-                        )
+                stockMovementRepository.insertMovement(
+                    StockMovementEntity(
+                        inventoryUnitId = unit.id,
+                        serialNumber = unit.serialNumber,
+                        movementType = "OPENING_STOCK_CANCELLED",
+                        fromStatus = "IN_STOCK",
+                        toStatus = "CANCELLED_FROM_OPENING",
+                        partyName = "INTERNAL",
+                        referenceNumber = openingStock.entryNumber,
+                        movementDate = openingStock.entryDate,
+                        remarks = "Opening stock cancelled: $reason"
                     )
-                }
+                )
             }
 
-            // Actually cancel the document
-            openingStockRepository.cancelOpeningStock(openingStockId, System.currentTimeMillis())
+            // Update document status based on resulting stock states
+            val updatedUnits = inventoryRepository.getUnitsByInvoice(openingStock.entryNumber)
+            val allCancelled = updatedUnits.all { it.status == "CANCELLED_FROM_OPENING" }
+            val someCancelled = updatedUnits.any { it.status == "CANCELLED_FROM_OPENING" }
 
+            val newStatus = when {
+                allCancelled -> "CANCELLED"
+                someCancelled -> "PARTIALLY_CANCELLED"
+                else -> "POSTED"
+            }
+
+            openingStockRepository.updateOpeningStock(
+                openingStock.copy(
+                    status = newStatus,
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+
+            // Audit Trail
             auditTrailRepository.recordEvent(
                 module = "INVENTORY",
                 action = "CANCEL_OPENING_STOCK",
                 recordId = openingStockId,
                 referenceNumber = openingStock.entryNumber,
-                description = "Opening Stock ${openingStock.entryNumber} cancelled. Reason: $reason"
+                description = "Opening Stock ${openingStock.entryNumber} $newStatus. Reason: $reason. Units cancelled: ${unitsToProcess.size}"
             )
         }
+    }
+
+    suspend fun cancelOpeningStock(openingStockId: Long, reason: String) {
+        // Legacy support / Full cancellation
+        val eligibility = checkCancellationEligibility(openingStockId)
+        val availableIds = eligibility.filter { it.status == UnitCancellationStatus.AVAILABLE }.map { it.inventoryUnitId }
+        cancelOpeningStock(openingStockId, reason, availableIds)
     }
 
     /**
@@ -205,9 +244,12 @@ class OpeningStockUseCase(
                 val items = openingStockRepository.getOpeningStockItemsList(stock.id)
                 
                 items.forEach { item ->
-                    val serialToLookup = if (item.serialNumber.isNotBlank()) item.serialNumber else item.batchNumber
-                    if (serialToLookup.isNotBlank()) {
-                        val unit = inventoryRepository.getBySerialNumber(serialToLookup)
+                    repeat(item.quantity) {
+                        val unit = if (!item.serialNumber.isNullOrBlank()) {
+                            inventoryRepository.getBySerialNumber(item.serialNumber!!)
+                        } else {
+                            inventoryRepository.getOneUnserializedUnitByInvoice(stock.entryNumber, item.productId)
+                        }
                         
                         if (unit != null && unit.status == "IN_STOCK") {
                             val movementCount = stockMovementRepository.countDownstreamMovements(unit.id)
@@ -219,7 +261,7 @@ class OpeningStockUseCase(
                                 stockMovementRepository.insertMovement(
                                     StockMovementEntity(
                                         inventoryUnitId = unit.id,
-                                        serialNumber = serialToLookup,
+                                        serialNumber = unit.serialNumber,
                                         movementType = "OPENING_STOCK_RECONCILED",
                                         fromStatus = "IN_STOCK",
                                         toStatus = "CANCELLED_FROM_OPENING",

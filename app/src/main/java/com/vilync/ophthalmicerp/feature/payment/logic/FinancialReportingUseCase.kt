@@ -137,21 +137,42 @@ class FinancialReportingUseCase(
         // 1. Opening Balance
         val openingBalance = financialTransactionDao.getAccountOpeningBalance(accountId, startDate) ?: 0.0
 
+        val drTypes = setOf("CUSTOMER_RECEIPT", "OPENING_BALANCE", "CONTRA_IN", "CAPITAL_IN", "LOAN_IN", "EXPENSE_IN")
+
         // 2. Period Transactions
-        val transactions = financialTransactionDao.getAccountTransactionsForPeriod(accountId, startDate, endDate).map {
-            val isInflow = it.type == "CUSTOMER_RECEIPT" || it.type == "OPENING_BALANCE"
+        val transactionRows = financialTransactionDao.getAccountTransactionRowsForPeriod(accountId, startDate, endDate).map { row ->
+            val it = row.transaction
+            val isInflow = it.type in drTypes
+            
+            // Build Particulars: Use Party Name if exists, else Target Account Name, else Type
+            val particulars = if (!row.partyName.isNullOrBlank()) {
+                row.partyName
+            } else if (!row.targetAccountName.isNullOrBlank()) {
+                val prefix = when(it.type) {
+                    "CONTRA_IN" -> "Transfer from "
+                    "CONTRA_OUT" -> "Transfer to "
+                    "EXPENSE_OUT" -> "Paid for "
+                    "CAPITAL_IN" -> "Capital from "
+                    "LOAN_IN" -> "Loan from "
+                    else -> ""
+                }
+                "$prefix${row.targetAccountName}"
+            } else {
+                it.remarks.ifBlank { it.type }
+            }
+
             LedgerRow(
                 it.transactionDate, 
                 it.type, 
-                it.remarks.ifBlank { it.type }, 
+                particulars, 
                 it.referenceNumber, 
                 debit = if (isInflow) it.amount else 0.0,
                 credit = if (!isInflow) it.amount else 0.0
             )
         }
 
-        // 3. Sort
-        val sortedRows = transactions.sortedBy { 
+        // 3. Sort (DAO already sorts but let's be sure)
+        val sortedRows = transactionRows.sortedBy { 
             try { dbSdf.format(sdf.parse(it.date)!!) } catch (e: Exception) { it.date } 
         }
 

@@ -30,7 +30,9 @@ fun ReportDataTable(
     modifier: Modifier = Modifier,
     rows: List<ReportRowData>,
     schema: ReportSchema,
-    isLoading: Boolean
+    isLoading: Boolean,
+    summaries: Map<String, String>? = null,
+    filters: Map<String, Any?>? = null
 ) {
     val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
@@ -84,21 +86,21 @@ fun ReportDataTable(
                                 text = { Text("Print Report") },
                                 onClick = {
                                     showExportMenu = false
-                                    UniversalExportSuite.print(context, schema, rows)
+                                    UniversalExportSuite.print(context, schema, rows, null, summaries, filters)
                                 }
                             )
                             DropdownMenuItem(
                                 text = { Text("Export PDF") },
                                 onClick = {
                                     showExportMenu = false
-                                    UniversalExportSuite.exportPdfAndShare(context, schema, rows)
+                                    UniversalExportSuite.exportPdfAndShare(context, schema, rows, null, summaries, filters)
                                 }
                             )
                             DropdownMenuItem(
                                 text = { Text("Export Excel") },
                                 onClick = {
                                     showExportMenu = false
-                                    UniversalExportSuite.exportExcelAndShare(context, schema, rows)
+                                    UniversalExportSuite.exportExcelAndShare(context, schema, rows, null, summaries, filters)
                                 }
                             )
                         }
@@ -113,7 +115,7 @@ fun ReportDataTable(
                 // Table Headers (Sticky-like)
                 Row(
                     modifier = Modifier.fillMaxWidth().background(Color(0xFFF8FAFF)).horizontalScroll(horizontalScrollState).padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     schema.columns.forEach { col ->
                         val isVisible = col.isVisible && when (col.id) {
@@ -127,7 +129,7 @@ fun ReportDataTable(
                             val width = when (col.id) {
                                 "qty" -> 60.dp
                                 "date" -> 80.dp
-                                "invoiceNo", "refNo" -> 100.dp
+                                "invoiceNo", "refNo" -> 130.dp
                                 "customer", "particulars" -> 200.dp
                                 "customerGstin" -> 130.dp
                                 "cgst", "sgst", "igst", "debit", "credit" -> 100.dp
@@ -174,7 +176,7 @@ fun ReportDataTable(
                             items(filteredRows) { row ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth().horizontalScroll(horizontalScrollState).padding(horizontal = 16.dp, vertical = 14.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     schema.columns.forEach { col ->
@@ -189,7 +191,7 @@ fun ReportDataTable(
                                             val width = when (col.id) {
                                                 "qty" -> 60.dp
                                                 "date" -> 80.dp
-                                                "invoiceNo", "refNo" -> 100.dp
+                                                "invoiceNo", "refNo" -> 130.dp
                                                 "customer", "particulars" -> 200.dp
                                                 "customerGstin" -> 130.dp
                                                 "cgst", "sgst", "igst", "debit", "credit" -> 100.dp

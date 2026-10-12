@@ -43,7 +43,7 @@ fun PurchaseReturnDetailScreen(
             rows = uiState.items.map { item ->
                 listOf(
                     item.productName,
-                    uiState.lensesByItemId[item.id].orEmpty().joinToString(", ") { it.serialNumber }.ifBlank { "-" },
+                    uiState.lensesByItemId[item.id].orEmpty().joinToString(", ") { it.serialNumber ?: "N/A" }.ifBlank { "-" },
                     item.quantity.toString(),
                     "₹ %.2f".format(item.rate),
                     "${item.gstPercent}%",
@@ -150,7 +150,7 @@ private fun PurchaseReturnDetailContent(
         ) { item ->
             ReturnItemCard(
                 item = item,
-                serials = uiState.lensesByItemId[item.id].orEmpty().joinToString(", ") { it.serialNumber },
+                serials = uiState.lensesByItemId[item.id].orEmpty().joinToString(", ") { it.serialNumber ?: "N/A" },
                 money = money
             )
         }

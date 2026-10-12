@@ -13,6 +13,7 @@ import com.vilync.ophthalmicerp.feature.master.party.data.PartyRepository
 import com.vilync.ophthalmicerp.feature.master.party.model.PartyMaster
 import com.vilync.ophthalmicerp.feature.master.party.model.PartyType
 import com.vilync.ophthalmicerp.feature.master.product.data.ProductMasterRepository
+import com.vilync.ophthalmicerp.feature.master.product.model.ProductMaster
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,13 +45,24 @@ class NewChallanViewModel(
     val uiState: StateFlow<NewChallanUiState> =
         _uiState.asStateFlow()
 
+    private var nextLocalItemId = 1L
+
     init {
         loadCustomers()
+        loadProducts()
         
         if (editChallanId != null && editChallanId > 0L) {
             loadChallanForEdit(editChallanId)
         } else {
             refreshChallanNumberPreview(_uiState.value.financialYearStart)
+        }
+    }
+
+    private fun loadProducts() {
+        viewModelScope.launch {
+            productRepository.getAllActiveProducts().collect { products ->
+                _uiState.update { it.copy(products = products) }
+            }
         }
     }
 
@@ -82,6 +94,7 @@ class NewChallanViewModel(
                         remarks = challan.remarks,
                         items = items.map { item ->
                             NewChallanItemUi(
+                                localId = nextLocalItemId++,
                                 inventoryUnitId = item.inventoryUnitId,
                                 productId = item.productId,
                                 productName = item.productName,
@@ -89,8 +102,10 @@ class NewChallanViewModel(
                                 power = item.power,
                                 batchNumber = item.batchNumber,
                                 expiryDate = item.expiryDate,
+                                quantity = 1, // Assume 1 for existing data, will update schema later
                                 rate = item.rate,
-                                gstPercent = item.gstPercent
+                                gstPercent = item.gstPercent,
+                                isSerialApplicable = !item.serialNumber.isNullOrBlank()
                             )
                         }
                     )
@@ -146,6 +161,43 @@ class NewChallanViewModel(
                 errorMessage = null,
                 successMessage = null
             )
+    }
+
+    fun selectProduct(
+        product: ProductMaster
+    ) {
+        _uiState.update {
+            it.copy(
+                selectedProduct = product,
+                rate = product.retailPrice.toString(),
+                gstPercent = product.gstPercent.toString(),
+                isSerialApplicable = product.serialNumberRequired || product.category.equals("IOL", ignoreCase = true),
+                manualQuantity = "1",
+                errorMessage = null,
+                successMessage = null
+            )
+        }
+    }
+
+    fun clearSelectedProduct() {
+        _uiState.update {
+            it.copy(
+                selectedProduct = null,
+                rate = "",
+                gstPercent = "",
+                manualQuantity = "1",
+                serialQuery = "",
+                errorMessage = null
+            )
+        }
+    }
+
+    fun updateManualQuantity(
+        value: String
+    ) {
+        if (value.isBlank() || value.all { it.isDigit() }) {
+            _uiState.update { it.copy(manualQuantity = value, errorMessage = null) }
+        }
     }
 
     fun updateChallanNumber(
@@ -300,6 +352,64 @@ class NewChallanViewModel(
         }
     }
 
+    fun addCurrentItem() {
+        val state = _uiState.value
+        val product = state.selectedProduct ?: run {
+            showError("Please select a Product.")
+            return
+        }
+
+        if (state.isSerialApplicable) {
+            showError("Enter/Scan a Serial Number for this product.")
+            return
+        }
+
+        val qty = state.manualQuantity.toIntOrNull() ?: 0
+        if (qty <= 0) {
+            showError("Please enter a valid Quantity.")
+            return
+        }
+
+        val enteredRate =
+            state.rate
+                .trim()
+                .toDoubleOrNull()
+                ?: product.retailPrice
+
+        val enteredGst =
+            state.gstPercent
+                .trim()
+                .toDoubleOrNull()
+                ?: product.gstPercent
+
+        val item =
+            NewChallanItemUi(
+                localId = nextLocalItemId++,
+                inventoryUnitId = null,
+                productId = product.id,
+                productName = product.productName,
+                serialNumber = null,
+                power = "",
+                batchNumber = "",
+                expiryDate = "",
+                quantity = qty,
+                rate = enteredRate,
+                gstPercent = enteredGst,
+                isSerialApplicable = false
+            )
+
+        _uiState.update {
+            it.copy(
+                items = it.items + item,
+                selectedProduct = null,
+                rate = "",
+                gstPercent = "",
+                manualQuantity = "1",
+                errorMessage = null
+            )
+        }
+    }
+
     fun chooseSerialMatch(
         unit: InventoryUnitEntity
     ) {
@@ -349,6 +459,7 @@ class NewChallanViewModel(
 
         val item =
             NewChallanItemUi(
+                localId = nextLocalItemId++,
                 inventoryUnitId = unit.id,
                 productId = unit.productId,
                 productName = product.productName,
@@ -356,30 +467,34 @@ class NewChallanViewModel(
                 power = unit.power,
                 batchNumber = unit.batchNumber,
                 expiryDate = unit.expiryDate,
+                quantity = 1,
                 rate = enteredRate,
-                gstPercent = enteredGst
+                gstPercent = enteredGst,
+                isSerialApplicable = true
             )
 
         _uiState.value =
             _uiState.value.copy(
                 items = _uiState.value.items + item,
+                selectedProduct = null,
                 serialQuery = "",
                 serialMatches = emptyList(),
                 rate = "",
                 gstPercent = "",
+                manualQuantity = "1",
                 isSearchingSerial = false,
                 errorMessage = null
             )
     }
 
     fun removeItem(
-        inventoryUnitId: Long
+        localId: Long
     ) {
         _uiState.value =
             _uiState.value.copy(
                 items =
                     _uiState.value.items.filterNot {
-                        it.inventoryUnitId == inventoryUnitId
+                        it.localId == localId
                     },
                 errorMessage = null
             )
@@ -428,6 +543,17 @@ class NewChallanViewModel(
 
         if (state.items.isEmpty()) {
             showError("Please add at least one physical item.")
+            return
+        }
+
+        val invalidItem = state.items.firstOrNull { item ->
+            item.productId <= 0L ||
+                    item.quantity <= 0 ||
+                    (item.isSerialApplicable && item.inventoryUnitId == null)
+        }
+
+        if (invalidItem != null) {
+            showError("Invalid item found: ${invalidItem.productName}. Check quantity or serial.")
             return
         }
 
@@ -492,13 +618,15 @@ class NewChallanViewModel(
                             productName =
                                 item.productName.trim(),
                             serialNumber =
-                                item.serialNumber.trim(),
+                                item.serialNumber?.trim(),
                             power =
                                 item.power.trim(),
                             batchNumber =
                                 item.batchNumber.trim(),
                             expiryDate =
                                 item.expiryDate.trim(),
+                            quantity =
+                                item.quantity,
                             rate =
                                 item.rate,
                             gstPercent =
