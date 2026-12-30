@@ -96,6 +96,25 @@ class CreditNoteDetailViewModel(
             }
         }
     }
+
+    fun cancelCreditNote(reason: String, onSuccess: () -> Unit) {
+        val trimmedReason = reason.trim()
+        if (trimmedReason.isBlank()) {
+            _uiState.value = _uiState.value.copy(errorMessage = "Cancellation reason is required.")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+            runCatching {
+                repository.cancelCreditNote(creditNoteId, trimmedReason)
+            }.onSuccess {
+                load()
+                onSuccess()
+            }.onFailure {
+                _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = it.message ?: "Failed to cancel Credit Note.")
+            }
+        }
+    }
 }
 
 class CreditNoteDetailViewModelFactory(

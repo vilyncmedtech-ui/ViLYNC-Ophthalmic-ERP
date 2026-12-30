@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -49,6 +50,7 @@ import com.vilync.ophthalmicerp.feature.master.product.model.ProductMaster
 import com.vilync.ophthalmicerp.ui.components.PartySearchField
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.round
 
 private val ChallanNavy = Color(0xFF071B33)
 private val ChallanGold = Color(0xFFD4AF37)
@@ -480,13 +482,27 @@ fun NewChallanScreen(
                             Arrangement.spacedBy(4.dp)
                     ) {
 
-                        Text(
-                            text =
-                                "${index + 1}. ${item.productName}",
-                            fontWeight =
-                                FontWeight.Bold,
-                            color = ChallanNavy
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text =
+                                    "${index + 1}. ${item.productName}",
+                                fontWeight =
+                                    FontWeight.Bold,
+                                color = ChallanNavy,
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            val itemAmount = item.quantity * item.rate * (1 + item.gstPercent / 100.0)
+                            Text(
+                                text = "₹${String.format(Locale.US, "%.2f", itemAmount)}",
+                                fontWeight = FontWeight.Bold,
+                                color = ChallanNavy
+                            )
+                        }
 
                         if (item.isSerialApplicable) {
                             Text(
@@ -502,22 +518,96 @@ fun NewChallanScreen(
                             "Power: ${item.power.ifBlank { "NA" }}   •   Batch: ${item.batchNumber.ifBlank { "-" }}"
                         )
 
-                        Text(
-                            "Rate: ${item.rate}   •   GST: ${item.gstPercent}%"
-                        )
-
-                        OutlinedButton(
-                            onClick = {
-                                viewModel.removeItem(
-                                    item.localId
-                                )
-                            }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Remove")
+                            if (item.isEditingRate) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = item.tempRate,
+                                        onValueChange = { viewModel.updateItemTempRate(item.localId, it) },
+                                        label = { Text("New Rate") },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        modifier = Modifier.width(130.dp),
+                                        singleLine = true
+                                    )
+                                    Button(
+                                        onClick = { viewModel.saveItemRate(item.localId) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = ChallanNavy),
+                                        modifier = Modifier.height(40.dp)
+                                    ) {
+                                        Text("Save", fontSize = 11.sp)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { viewModel.cancelEditingRate(item.localId) },
+                                        modifier = Modifier.height(40.dp)
+                                    ) {
+                                        Text("Cancel", fontSize = 11.sp)
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        "Rate: ₹${String.format(Locale.US, "%.2f", item.rate)}   •   GST: ${item.gstPercent}%"
+                                    )
+                                    OutlinedButton(
+                                        onClick = { viewModel.startEditingRate(item.localId) },
+                                        modifier = Modifier.height(32.dp)
+                                    ) {
+                                        Text("Edit Rate", fontSize = 10.sp)
+                                    }
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.removeItem(
+                                        item.localId
+                                    )
+                                },
+                                modifier = Modifier.height(32.dp)
+                            ) {
+                                Text("Remove", fontSize = 10.sp, color = MaterialTheme.colorScheme.error)
+                            }
                         }
                     }
                 }
             }
+
+        if (state.items.isNotEmpty()) {
+            val totalQty = state.items.sumOf { it.quantity }
+            val subTotal = state.items.sumOf { it.quantity * it.rate * (1 + it.gstPercent / 100.0) }
+            val grandTotal = round(subTotal)
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = ChallanSoftBlue),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Total Items: ${state.items.size}   |   Total Qty: $totalQty", fontWeight = FontWeight.SemiBold, color = ChallanNavy)
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Subtotal / Total:", fontWeight = FontWeight.Bold, color = ChallanNavy)
+                        Text("₹${String.format(Locale.US, "%.2f", grandTotal)}", fontWeight = FontWeight.Bold, color = ChallanNavy, fontSize = 15.sp)
+                    }
+                }
+            }
+        }
 
         state.errorMessage
             ?.let { message ->

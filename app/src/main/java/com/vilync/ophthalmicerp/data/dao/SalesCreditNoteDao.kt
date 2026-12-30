@@ -230,12 +230,60 @@ interface SalesCreditNoteDao {
             INNER JOIN sales_credit_notes c
                 ON c.id = i.creditNoteId
             WHERE l.inventoryUnitId = :inventoryUnitId
+              AND c.originalSaleId = :saleId
+              AND c.creditNoteType = 'SALES_RETURN'
               AND l.returnToStock = 1
-              AND c.status != 'CANCELLED'
+              AND c.status = 'POSTED'
         )
         """
     )
-    suspend fun physicalReturnAlreadyExists(
-        inventoryUnitId: Long
+    suspend fun physicalReturnAlreadyExistsForSale(
+        inventoryUnitId: Long,
+        saleId: Long
     ): Boolean
+
+    @Query("""
+        SELECT * FROM sales_credit_notes
+        WHERE originalSaleId = :saleId
+          AND creditNoteType = :creditNoteType
+          AND status = 'POSTED'
+    """)
+    suspend fun getPostedCreditNotesByTypeForSale(saleId: Long, creditNoteType: String): List<SalesCreditNoteEntity>
+
+    @Query("""
+        SELECT i.* FROM sales_credit_note_items i
+        INNER JOIN sales_credit_notes c ON c.id = i.creditNoteId
+        WHERE c.originalSaleId = :saleId
+          AND c.creditNoteType = 'SALES_RETURN'
+          AND c.status = 'POSTED'
+    """)
+    suspend fun getPostedSalesReturnItemsForSale(saleId: Long): List<SalesCreditNoteItemEntity>
+
+    @Query("""
+        SELECT l.* FROM sales_credit_note_lenses l
+        INNER JOIN sales_credit_note_items i ON i.id = l.creditNoteItemId
+        INNER JOIN sales_credit_notes c ON c.id = i.creditNoteId
+        WHERE c.originalSaleId = :saleId
+          AND c.creditNoteType = 'SALES_RETURN'
+          AND c.status = 'POSTED'
+    """)
+    suspend fun getPostedSalesReturnLensesForSale(saleId: Long): List<SalesCreditNoteLensEntity>
+
+    @Query("""
+        SELECT * FROM sales_credit_notes
+        WHERE originalSaleId = :saleId
+          AND creditNoteType = 'FINANCIAL_ADJUSTMENT'
+          AND status = 'POSTED'
+    """)
+    suspend fun getPostedFinancialAdjustmentsForSale(saleId: Long): List<SalesCreditNoteEntity>
+
+    @Query("""
+        UPDATE sales_credit_notes
+        SET status = 'CANCELLED',
+            cancelledAt = :cancelledAt,
+            cancellationReason = :reason,
+            updatedAt = :cancelledAt
+        WHERE id = :creditNoteId AND status = 'POSTED'
+    """)
+    suspend fun markCreditNoteCancelled(creditNoteId: Long, cancelledAt: Long, reason: String): Int
 }

@@ -115,10 +115,46 @@ class NewCreditNoteViewModel(
 
     private fun applyInvoiceFilter() {
         val q = _uiState.value.invoiceQuery.trim()
-        val rows = if (q.isBlank()) allInvoices else allInvoices.filter {
-            it.invoiceNumber.contains(q, true) || it.customerName.contains(q, true) || it.invoiceDate.contains(q, true)
+        val creditNoteType = _uiState.value.creditNoteType
+
+        viewModelScope.launch {
+            val eligibleInvoices = mutableListOf<SaleEntity>()
+            for (sale in allInvoices) {
+                val postedFinancial = creditNoteRepository.getPostedFinancialAdjustmentsForSale(sale.id)
+                val postedReturns = creditNoteRepository.getPostedCreditNotesByTypeForSale(sale.id, "SALES_RETURN")
+                val totalCredited = postedFinancial.sumOf { it.totalAmount } + postedReturns.sumOf { it.totalAmount }
+                val hasRemainingValue = totalCredited < sale.totalAmount - 0.01
+
+                val isEligible = if (creditNoteType == "FINANCIAL_ADJUSTMENT") {
+                    hasRemainingValue
+                } else {
+                    val originalItems = salesRepository.getSaleItems(sale.id).first()
+                    val postedItems = creditNoteRepository.getPostedSalesReturnItemsForSale(sale.id)
+                    val postedLenses = creditNoteRepository.getPostedSalesReturnLensesForSale(sale.id)
+
+                    val totalOriginalQty = originalItems.sumOf { it.quantity }
+                    val totalReturnedQty = postedItems.sumOf { it.quantity }
+                    val hasUnreturnedQty = totalReturnedQty < totalOriginalQty
+
+                    val originalLensesCount = originalItems.sumOf { item ->
+                        salesRepository.getSaleLenses(item.id).first().size
+                    }
+                    val postedLensesCount = postedLenses.size
+                    val hasUnreturnedLenses = if (originalLensesCount > 0) postedLensesCount < originalLensesCount else true
+
+                    hasUnreturnedQty && hasUnreturnedLenses && hasRemainingValue
+                }
+
+                if (isEligible) {
+                    eligibleInvoices.add(sale)
+                }
+            }
+
+            val rows = if (q.isBlank()) eligibleInvoices else eligibleInvoices.filter {
+                it.invoiceNumber.contains(q, true) || it.customerName.contains(q, true) || it.invoiceDate.contains(q, true)
+            }
+            _uiState.value = _uiState.value.copy(invoices = rows)
         }
-        _uiState.value = _uiState.value.copy(invoices = rows)
     }
 
     fun selectInvoice(sale: SaleEntity) {
@@ -259,6 +295,7 @@ class NewCreditNoteViewModel(
             } else _uiState.value.invoiceLines,
             errorMessage = null
         )
+        applyInvoiceFilter()
     }
 
     fun clearMessage() {

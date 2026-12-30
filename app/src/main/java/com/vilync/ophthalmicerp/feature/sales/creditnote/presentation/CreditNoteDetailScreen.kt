@@ -15,7 +15,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vilync.ophthalmicerp.feature.sales.creditnote.export.CreditNoteExportSuite
 import com.vilync.ophthalmicerp.ui.components.StandardDetailHeader
+import java.text.SimpleDateFormat
+import java.util.*
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CreditNoteDetailScreen(
     viewModel: CreditNoteDetailViewModel,
@@ -25,6 +28,8 @@ fun CreditNoteDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    var showCancelDialog by remember { mutableStateOf(false) }
+    var cancelReason by remember { mutableStateOf("") }
 
     Scaffold(
         topBar = {
@@ -33,7 +38,6 @@ fun CreditNoteDetailScreen(
                 onBack = onBack,
                 onDashboard = onDashboard,
                 onPrint = { uiState.creditNote?.let { cn ->
-                    // Re-collecting items and lenses for export suite to maintain compatibility
                     val items = uiState.lines.map { it.item }
                     val lenses = uiState.lines.flatMap { it.lenses }
                     CreditNoteExportSuite.print(context, cn, items, lenses, uiState.companyProfile)
@@ -66,10 +70,44 @@ fun CreditNoteDetailScreen(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Status Banner if Cancelled
+                if (cn.status.equals("CANCELLED", true)) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFEEBEE))
+                        ) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text("Status: CANCELLED", fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                                if (cn.cancelledAt != null && cn.cancelledAt > 0) {
+                                    val dateStr = SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(Date(cn.cancelledAt))
+                                    Text("Cancelled On: $dateStr", fontSize = 12.sp, color = Color(0xFF667085))
+                                }
+                                if (cn.cancellationReason.isNotBlank()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text("Reason: ${cn.cancellationReason}", fontSize = 13.sp, color = Color(0xFF344054))
+                                }
+                            }
+                        }
+                    }
+                }
+
                 item {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
-                            Text("Credit Note: ${cn.creditNoteNumber}", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Credit Note: ${cn.creditNoteNumber}", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                                if (cn.status.equals("POSTED", true)) {
+                                    OutlinedButton(
+                                        onClick = { showCancelDialog = true },
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC62828)),
+                                        border = BorderStroke(1.dp, Color(0xFFC62828))
+                                    ) {
+                                        Text("Cancel")
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
                             Text("Date: ${cn.creditNoteDate}")
                             Text("Type: ${cn.creditNoteType}")
                             Text("Against Invoice: ${cn.originalInvoiceNumber}")
@@ -147,6 +185,46 @@ fun CreditNoteDetailScreen(
                 }
             }
         }
+    }
+
+    if (showCancelDialog) {
+        AlertDialog(
+            onDismissRequest = { showCancelDialog = false },
+            title = { Text("Cancel Credit Note") },
+            text = {
+                Column {
+                    Text("Are you sure you want to cancel this Credit Note? This will reverse associated stock returns and financial entries.")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = cancelReason,
+                        onValueChange = { cancelReason = it },
+                        label = { Text("Cancellation Reason *") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = false,
+                        maxLines = 3
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.cancelCreditNote(cancelReason) {
+                            showCancelDialog = false
+                            cancelReason = ""
+                        }
+                    },
+                    enabled = cancelReason.trim().isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Cancel Credit Note")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCancelDialog = false }) {
+                    Text("Dismiss")
+                }
+            }
+        )
     }
 }
 

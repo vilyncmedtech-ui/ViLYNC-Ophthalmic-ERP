@@ -53,5 +53,7 @@ data class NewChallanItemUi(
     val quantity: Int = 1,
     val rate: Double = 0.0,
     val gstPercent: Double = 0.0,
-    val isSerialApplicable: Boolean = true
+    val isSerialApplicable: Boolean = true,
+    val isEditingRate: Boolean = false,
+    val tempRate: String = ""
 )

@@ -13,3 +13,19 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Diagnostic Tests and Evidence Artifacts
+InventoryTraceDiagnosticTest.kt
+AnalyzeExtractedDbTest.kt
+CombinedDatabaseInvestigationTest.kt
+ExtractTarDbTest.kt
+FinalEvidenceExportTest.kt
+TarDatabaseSearchTest.kt
+
+# Tablet Backups and Temporary Archives
+tablet_databases.tar
+tablet_prefs.tar
+tablet_app.apk
+pulled.db
+temp_archive.zip
+.artifacts/

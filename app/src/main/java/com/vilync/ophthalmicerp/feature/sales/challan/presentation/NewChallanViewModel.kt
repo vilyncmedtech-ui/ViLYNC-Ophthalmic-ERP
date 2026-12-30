@@ -500,6 +500,75 @@ class NewChallanViewModel(
             )
     }
 
+    fun startEditingRate(localId: Long) {
+        _uiState.update { state ->
+            state.copy(
+                items = state.items.map { item ->
+                    if (item.localId == localId) {
+                        item.copy(isEditingRate = true, tempRate = item.rate.toString())
+                    } else {
+                        item
+                    }
+                },
+                errorMessage = null
+            )
+        }
+    }
+
+    fun updateItemTempRate(localId: Long, value: String) {
+        if (value.isBlank() || value.matches(Regex("^\\d*\\.?\\d*$"))) {
+            _uiState.update { state ->
+                state.copy(
+                    items = state.items.map { item ->
+                        if (item.localId == localId) {
+                            item.copy(tempRate = value)
+                        } else {
+                            item
+                        }
+                    },
+                    errorMessage = null
+                )
+            }
+        }
+    }
+
+    fun saveItemRate(localId: Long) {
+        val item = _uiState.value.items.firstOrNull { it.localId == localId } ?: return
+        val newRate = item.tempRate.trim().toDoubleOrNull()
+        if (newRate == null || newRate < 0.0) {
+            showError("Please enter a valid Rate.")
+            return
+        }
+
+        _uiState.update { state ->
+            state.copy(
+                items = state.items.map { it ->
+                    if (it.localId == localId) {
+                        it.copy(rate = newRate, isEditingRate = false, tempRate = "")
+                    } else {
+                        it
+                    }
+                },
+                errorMessage = null
+            )
+        }
+    }
+
+    fun cancelEditingRate(localId: Long) {
+        _uiState.update { state ->
+            state.copy(
+                items = state.items.map { item ->
+                    if (item.localId == localId) {
+                        item.copy(isEditingRate = false, tempRate = "")
+                    } else {
+                        item
+                    }
+                },
+                errorMessage = null
+            )
+        }
+    }
+
     fun clearMessages() {
         _uiState.value =
             _uiState.value.copy(
